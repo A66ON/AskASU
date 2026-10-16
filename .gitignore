@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
+
+# unused leftover (retrieve.py explicitly uses a plain numpy vector store
+# instead, see its module docstring) - no need to ship this
+data/chroma_db/
+
+# local scratch / non-app files, not part of the deployed Streamlit app
+Claude outputs/
+AskASU_GP_Presentation.pptx

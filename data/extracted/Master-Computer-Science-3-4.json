@@ -1,0 +1,13 @@
+{
+  "source": "Master-Computer-Science-3-4.pdf",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Study Plan\n\nThis degree required from the student to complete 36 CH in one of two options thesis or\napplied project\n\nFirst Year — First Semester (9 Credit Hours)\n\nCourse Code Course Title Credit Hours Prerequisite\n\nMCS691 Scientific Research Methodology i\nMCS611 Advanced Analysis and Design of Algorithms a ee\nMCS612 Advanced Database Systems a ee\n\nFirst Year —- Second Semester (9 Credit Hours)\n\nCourse Code Course Title CreditHours Prerequisite\n\nMCS613 Advanced Operating Systems i\nMCS624 Advanced Artificial Intelligence a ee\nMCS631 Advanced Computer Networks a ee\n\nSecond Year: Option 1 Applied Project\nSecond Year - First Semester (9 Credit Hours)\n\nCourse Code Course Title Credit Hours Prerequisite\n\nMCS625 Data Driven Decision Making ee ee\nMcs642 Cybersecurity ee\nps Elective Course ee\n\nSecond Year - second Semester (9 Credit Hours)\n\nCourse Code Course Title Credit Hours Prerequisite\nElective Course 2\n\nMCS691 +\nPass 75% of\n\nMCS698 Applied Project 6 the study plan\n\ncourses\n"
+    },
+    {
+      "page": 2,
+      "text": "Second Year: Option 2 Thesis\n\nSecond Year - First Semester (9 Credit Hours)\n\nCourse Code Course Title Credit Hours Prerequisite\n\nMcs642 Cybersecurity a\nPp Elective Course 1 a\nP| Elective Course 2 ps\n\nSecond Year - second Semester (9 Credit Hours)\n\nCourse Code Course Title Credit Hours Prerequisite\n\nMCS691 +\nie)\nMCS699 Thesis Pass 75% of the\nstudy plan\ncourses\n\nProgramme Elective Courses\nCourse Code Course Title Credit Hours Prerequisite\n\nMCS614 Advanced Software Engineering 3\nMCS621 Big Data Analytics 3\nMCS622 Data Mining and Analysis 3\nMCS623 Machine Learning 3\nMCS632 Cloud Computing and Internet of Things 3\nMCS643 Advanced Cryptography and Network 3\nSecurity\n- . Dept\nMCS692 Selected Topics in Computer Science 3\nApproval\n"
+    }
+  ]
+}

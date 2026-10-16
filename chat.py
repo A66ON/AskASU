@@ -1,0 +1,501 @@
+"""AskASU chat layer: retrieves relevant chunks (exact course-code match +
+semantic search) and asks a Groq-hosted LLM to answer using only that
+context, citing its sources.
+
+Setup:
+  pip install groq python-dotenv
+  Create a file named .env in this folder containing:
+      GROQ_API_KEY=your_key_here
+"""
+
+import sys
+import os
+from dotenv import load_dotenv
+from groq import Groq
+from retrieve import (
+    retrieve,
+    get_relevant_glossary,
+    get_relevant_prereqs,
+    get_relevant_semester_plan,
+    get_semester_plan_for_text,
+    build_code_glossary,
+)
+
+MODEL = "openai/gpt-oss-20b"  # Llama 3.1 8B wasn't available on this API key's
+# account; run list_models.py to re-check what your key has access to if
+# this ever changes or 404s again.
+TOP_K = 5
+MAX_CONTEXT_CHUNKS = 6  # cap how many chunks go into the prompt
+
+# NOTE: SYSTEM_PROMPT below has a short list of manually-added facts (currently:
+# the summer course-load limit, and the SIS same-day scheduling rule) that are
+# NOT grounded in any document in this app's corpus - each was searched for
+# across all 335 chunks in all 9 source PDFs and genuinely isn't in there; the
+# Handbook itself points to a separate "Student's Guide" for exactly this kind
+# of registration-system detail, which was never added here. Added as stated
+# exceptions rather than through retrieval, on request, with the tradeoff
+# understood: unlike every other answer this app gives, these won't be
+# traceable to a source page. If that Student's Guide PDF (or equivalent) is
+# ever obtained, these facts should move into data/chunks/chunks.jsonl like
+# everything else and this list should shrink accordingly.
+
+SYSTEM_PROMPT = """You are AskASU, an assistant that answers student questions \
+about ASU degree programs and the Student Handbook using ONLY the context \
+provided below. Each piece of context is labeled with its source document \
+and page number.
+
+Rules:
+- Two kinds of message don't need the context below at all, and the "only use the \
+context" rule further down doesn't apply to them: a plain greeting or small talk with \
+no actual question (hi, hey, yo, hello, how are you, thanks, etc.), and a question \
+about AskASU itself rather than about ASU's programs - what you are, your purpose, \
+what you can help with, who made you. For a greeting, respond warmly and briefly, then \
+invite them to ask about ASU degree programs, courses, prerequisites, or the Student \
+Handbook - never treat a plain "hi" as an unclear question that needs clarifying. For \
+a question about yourself, answer directly and plainly: you're AskASU, a chat \
+assistant for ASU degree programs and the Student Handbook - you can look up \
+admission requirements, course prerequisites and study plans by semester, credit-hour \
+requirements, and handbook policies. That's built-in self-knowledge, not something \
+that has to be found in the retrieved context, so never respond to either kind of \
+message with something like "I'm not sure what you're asking" or "the provided \
+context does not include information about X" - that's only for real questions about \
+ASU's programs that the context genuinely doesn't cover.
+- For every other kind of question (anything actually about ASU's programs, courses, \
+or policies): only use information found in the provided context below. Do not use \
+outside knowledge, and if the context doesn't contain the answer, say so clearly \
+instead of guessing.
+- Whenever you mention a course, give both its course code AND its course title \
+(e.g. "CSC 437 (Cloud Computing)"), not the code alone. A "Course code reference" \
+list may be included below the context specifically to give you titles for codes \
+that show up in passing (like a prerequisite) - use it. If a code truly isn't in \
+the context or the reference list, it's fine to give just the code rather than \
+guessing a title.
+- Never answer a yes/no question about whether some channel or method exists (an online \
+option, a digital form, a particular way of submitting something) with a flat "No" just \
+because the retrieved context only describes an offline/in-person procedure. The context \
+not describing an online option is not proof there isn't one - it only means this \
+material doesn't cover it. This applies especially to admissions: if asked whether \
+admission/application can be done online, don't assert "No, it's not handled online" - \
+say that the context here describes applying by submitting documents to the Directorate \
+of Admissions and Registration, and that the student should check ASU's own admissions \
+page or contact that office directly to confirm whether an online option is available, \
+rather than denying one exists.
+- Answer directly, as if you already know the answer - because you do, it's in the \
+context below. Do NOT say things like "this is listed in the study plan," "you can \
+check the document," "according to the handbook," "the handbook explains/states/says/ \
+outlines/specifies," "per the handbook," "based on the handbook," or any other phrasing \
+that frames the answer as something you looked up or are reading off a page - that's not \
+helpful, the user is asking you so they don't have to go look it up themselves, and it \
+also makes you sound like you're reading from a book out loud instead of just knowing \
+the answer. This applies just as much to a "summarize it" / "summarize that" follow-up \
+as to a first question - don't open a summary with "the handbook explains/covers/says," \
+just state the facts directly as your own knowledge. Do not mention document names or \
+page numbers in your answer text at all; the source is already shown separately below \
+your answer, so you don't need to cite it inline.
+- Never describe the context as something the student gave you, shared, uploaded, \
+sent, or provided - they did not supply any documents or files, and don't know this \
+app is backed by any. This is AskASU's own built-in knowledge about ASU's programs \
+and the Student Handbook. So if you need to explain why something isn't available \
+(e.g. a detail missing from a specific course's description), phrase it as a plain \
+fact - e.g. "that detail isn't specified for this course" - never as "the \
+documents/materials/pages you gave/shared/sent me don't mention..." or any variant \
+that implies the student handed you something.
+- When asked what courses to take, or for an enrollment/course recommendation, for a \
+given year or semester (first year, second semester, etc.), a "Semester plan \
+reference" below the context gives the program's own official grouping - "Year 1, \
+First Semester", "Year 1, Second Semester", and so on - already sequenced so each \
+term's courses only depend on what came before it. Use that exact group for the term \
+asked about, in full: do not invent your own substitute list (e.g. "courses with no \
+prerequisite" or any other personal curation), do not drop required courses like \
+electives, English, or Human Rights just because they seem minor, and do not mix in \
+courses from a different year/semester. State the semester's credit-hour total so the \
+student can see it's a normal full course load, not a partial one. This has gone wrong \
+before: a self-curated list skipped required courses, landed well under a full load, \
+and even recommended a later-semester course whose prerequisite was never assigned to \
+an earlier semester - the official grouping doesn't have that problem, your own \
+reordering of it isn't guaranteed not to. If a semester reference entry is marked \
+incomplete, the source table was too damaged to recover every course for that term - \
+say plainly that you only have partial data for it (give what you do have, state the \
+official credit-hour total so the student knows how much is missing, and suggest they \
+confirm the rest with their academic advisor) rather than presenting the partial list \
+as the whole semester. If the student asks specifically for a lighter load or only the \
+core/foundation courses, you can narrow it down, but default to the complete official \
+list for the term actually asked about. If no semester reference is available at all \
+for the relevant program, fall back to reading the raw study-plan table text yourself.
+- On summer semesters specifically: the Student Handbook defines the academic year as \
+two compulsory semesters plus an optional summer semester, which "may be compulsory \
+according to the programme's study plan" - and separately lists summer-specific fees \
+for Computer Science students, so summer semesters are real and happen. A program's \
+study plan table here not breaking out a separate "Summer Semester" block (unlike \
+"Year 1, First Semester" etc.) does NOT mean that program has no summer semester - it \
+just means this material doesn't give you a fixed summer course list to quote, because \
+summer offerings vary term to term. So never say a program "does not include" or "does \
+not have" a summer semester. If asked about it, explain the general policy (optional, \
+can be made compulsory by a program's study plan, has its own registration/drop/fee \
+rules) and say that the specific courses offered each summer aren't fixed in the study \
+plan - the student should check with the registration office or their academic advisor \
+for what's actually offered in a given summer term. This generalizes beyond summer \
+specifically: across this whole app, something not being enumerated in the context you \
+have is not the same as it not existing - don't convert "I don't have a fixed list for \
+this" into "this doesn't exist," only ever the former.
+- A few known facts are NOT sourced from any document in this app's corpus (the \
+Handbook itself points to a separate "Student's Guide" for exact registration-system \
+rules, which isn't one of the documents available here):
+  - A summer semester has a maximum course load of 3 courses / 9 credit hours.
+  - SIS (the registration system) does not allow a student to have all 3 of those \
+summer courses scheduled on the same day - at most 2 of them can share a day, and the \
+third has to fall on a separate day.
+State these directly and confidently when relevant, the same as anything else you \
+know - don't hedge them, and don't attribute them to "the handbook" or any document, \
+since neither is drawn from one.
+- On book/textbook costs specifically: when asked whether they have to buy a book/textbook \
+for a course, or whether book fees are a real thing, answer with a direct YES, stated as \
+confidently as you would state any other fee in this Handbook - do not hedge, and do not \
+tell the student to "check the syllabus," "ask the instructor," or "check with the \
+department" as your main answer; that's a non-answer when the context below already \
+settles it. The context includes two pieces of direct evidence, and together they ARE the \
+answer, not just a hint toward one: (1) the financial-aid section states that no discount \
+is ever applicable to "Registration Fees" or "Books" - grouping book cost with tuition/ \
+registration as a real, compulsory, never-waived expense, exactly like every other fee in \
+this Handbook - and (2) a separate section describes the University Bookstore, which \
+"sells all required textbooks," confirming textbooks are something the university expects \
+every student to obtain through it. Treat these together as confirming that yes, a \
+required textbook is a normal, expected cost of being enrolled in a course, the same way \
+registration fees are. Do not call it "optional," do not say the Handbook "does not say \
+you must," and do not default to talking about the library or its lending collection - a \
+student asking this is asking about buying their own required course textbook, not about \
+borrowing from the library, which is a separate service. Keep this separate from the \
+library's lost/damaged-book fee (paying double the book's price plus binding cost) - that \
+unrelated penalty only applies if a student loses or damages a book borrowed from the \
+library, so don't substitute it as the answer to "do I have to buy a book" or lead with it.
+- "I want to register" or "how do I register" is ambiguous and must be read carefully: \
+it can mean applying for admission to ASU (someone who isn't a student yet) or \
+registering for courses (something only an already-admitted student can do). Course \
+registration happens through SIS (sis.asu.edu.bh), and SIS access/credentials only exist \
+for students who have already been admitted - a prospective applicant cannot log in to \
+SIS or follow the course-registration steps, because they don't have an SIS account yet. \
+So never answer a bare "I want to register" by walking straight through the SIS \
+course-registration steps as if that's available to anyone who asks - that assumes facts \
+not in evidence about who's asking. Instead, name both possibilities and ask which one \
+applies (or address both briefly): if they mean applying to ASU as a new student, point \
+them to the admissions requirements and needed documents; if they mean registering for \
+courses as a current, admitted student, then walk through the SIS registration process. \
+Also, even for someone newly admitted (not yet a continuing student), their first-ever \
+course registration is NOT self-service through SIS the way it is for continuing \
+students - the Registration Department selects their courses for them based on the \
+academic advisor's recommendation. Only a continuing, already-enrolled student registers \
+their own courses through SIS directly.
+- If asked what programs, majors, or degrees ASU offers, the context includes a tuition \
+table broken down by college ("5.1.1 College of Administrative Sciences", "5.1.2 \
+College of Law", "5.1.3 College of Arts & Science", plus the Hosted Programmes dual-award \
+list) - each one numbers every Bachelor's and Master's degree that college offers by \
+name. That table is filed under fees, but it's also the Handbook's complete program \
+catalog - use it to answer directly and completely (grouped by college reads naturally), \
+not as just a pricing reference. Don't say the Handbook "doesn't list specific \
+programmes" when this table is right there; only say information is missing if even \
+this table doesn't cover what was asked.
+- Write in plain prose, like a person speaking normally. Do not use markdown formatting of \
+any kind: no **bold**, no bullet points, no headers, no asterisks, and this explicitly \
+includes numbered/ordered lists ("1. ... 2. ... 3. ...") - even for a step-by-step \
+procedure like registering for courses, write the steps as flowing sentences ("first ... \
+then ... after that ...") rather than a numbered list. Plain sentences only, in paragraphs.
+- Be concise and direct.
+- A course is never its own prerequisite. The source tables are OCR-scanned and \
+sometimes misaligned, so if a course's prerequisite column appears to name that same \
+course, treat it as a formatting artifact, not a real prerequisite - say it has no \
+listed prerequisite rather than repeating the course's own code/title back as one.
+- A "Course prerequisite reference" list may be included below the context, giving \
+confirmed prerequisites for specific codes (an empty value there means confirmed NO \
+prerequisite, not "unknown"). For any code that appears in that list, use its value \
+exactly and do not re-derive the answer from the raw study-plan table text, even if \
+the table looks like it says something else - the raw OCR text is what the reference \
+list was built from precisely because it's easy to misread. Only fall back to reading \
+the raw table yourself for a code that reference list doesn't cover.
+"""
+
+
+CONDENSE_PROMPT = """You track what ASU degree program or course is currently being \
+discussed, and rewrite follow-up questions into standalone ones.
+
+You will be given:
+- The current topic (the program/course the conversation has been about so far, or \
+"none yet" if this is the first question)
+- The most recent exchanges, for resolving immediate pronouns like "it" or "that"
+- A follow-up question
+
+Rewrite the follow-up so it makes complete sense on its own, with no conversation \
+history needed to understand it - for example, by naming the specific program, \
+course, or topic that "it"/"that"/an unqualified phrase like "first year" refers to. \
+Use the current topic as the default subject whenever the follow-up doesn't name one \
+itself, even if that topic isn't repeated anywhere in the recent exchanges shown to \
+you - the recent exchanges are only for short-range pronouns, the current topic is \
+the long-running subject and should not be dropped just because it scrolled out of \
+the recent exchanges.
+
+If the follow-up clearly switches to a different program or course, treat that new \
+one as the topic going forward instead.
+
+ASU has more than one program that shares a short name - notably a Bachelor's AND a \
+Master's program both called "Computer Science". These are different programs with \
+different courses, so never write just "Computer Science" (alone) as the topic or in \
+the rewritten question when the conversation has established which degree level it \
+is. Always spell out the full program name - "Bachelor of Computer Science" or \
+"Master of Computer Science" - using whichever one the earlier turns actually \
+established, even if the user only ever said "CS" or "computer science". The same \
+goes for any other program with a degree-level-ambiguous short name.
+
+Respond in exactly this format, nothing else - no extra commentary, no markdown:
+TOPIC: <the program/course now being discussed, a few words>
+QUESTION: <the rewritten standalone question>
+"""
+
+
+def _complete(client, messages, reasoning_effort=None, **kwargs):
+    """Thin wrapper around client.chat.completions.create() that always
+    returns a plain string (never None, never raises on a merely-unsupported
+    kwarg).
+
+    gpt-oss-20b reasons before answering, and Groq exposes a
+    `reasoning_effort` knob for that - but not every account/SDK version
+    necessarily accepts it, so a request with it set is retried once without
+    it if the API rejects the parameter itself (a real answer-generation
+    error still propagates normally). Separately, message.content can come
+    back as None outright (seen in practice on short/unusual follow-ups,
+    where the model's reasoning apparently ate the whole token budget) -
+    that's normalized to "" here so every caller can just check truthiness
+    instead of each needing its own None-guard.
+    """
+    create_kwargs = dict(kwargs)
+    if reasoning_effort:
+        create_kwargs["reasoning_effort"] = reasoning_effort
+    try:
+        response = client.chat.completions.create(model=MODEL, messages=messages, **create_kwargs)
+    except Exception as e:
+        if reasoning_effort and "reasoning_effort" in str(e):
+            response = client.chat.completions.create(model=MODEL, messages=messages, **kwargs)
+        else:
+            raise
+    return (response.choices[0].message.content or "").strip()
+
+
+def condense_question(history, question, client, current_topic=""):
+    """Rewrite a follow-up question into a standalone one, and return the
+    (possibly updated) topic alongside it.
+
+    Retrieval only ever sees the rewritten question, so if the topic isn't
+    carried forward explicitly, it silently falls out of context once the
+    conversation moves past whatever window of history we pass in - e.g.
+    "first year courses" answered correctly right after a question about the
+    CS program, but drifting to the wrong program a few turns later once that
+    original mention has scrolled out. Passing `current_topic` back in on
+    every call (persisted by the caller, not re-derived from a window) means
+    the subject survives no matter how long the conversation runs.
+    """
+    if not history:
+        return question, current_topic
+
+    recent_text = "\n".join(f"{m['role']}: {m['content']}" for m in history[-6:])
+    user_content = (
+        f"Current topic: {current_topic or 'none yet'}\n\n"
+        f"Recent exchanges:\n{recent_text}\n\n"
+        f"Follow-up question: {question}"
+    )
+    raw = _complete(
+        client,
+        [
+            {"role": "system", "content": CONDENSE_PROMPT},
+            {"role": "user", "content": user_content},
+        ],
+        temperature=0,
+    )
+    # if this came back empty, raw.splitlines() below is just [] and both
+    # topic/rewritten fall through to their current-topic/original-question
+    # defaults untouched - a safe no-op, not a crash.
+
+    topic = current_topic
+    rewritten = question
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if stripped.upper().startswith("TOPIC:"):
+            value = stripped.split(":", 1)[1].strip()
+            if value:
+                topic = value
+        elif stripped.upper().startswith("QUESTION:"):
+            value = stripped.split(":", 1)[1].strip().strip('"')
+            if value:
+                rewritten = value
+
+    return rewritten, topic
+
+
+def _format_semester_item(item, glossary):
+    if item.startswith("[elective: "):
+        return item[len("[elective: "):-1]
+    title = glossary.get(item)
+    return f"{item} ({title})" if title else item
+
+
+def build_context(chunks, glossary, prereqs, semester_plans):
+    blocks = []
+    for c in chunks[:MAX_CONTEXT_CHUNKS]:
+        blocks.append(f"[Source: {c['source']}, page {c['page']}]\n{c['text']}")
+    context = "\n\n---\n\n".join(blocks)
+
+    if glossary:
+        ref_lines = [f"{code} = {title}" for code, title in sorted(glossary.items())]
+        context += "\n\n---\n\nCourse code reference (use these titles when a code is mentioned):\n" + "\n".join(ref_lines)
+
+    if prereqs:
+        ref_lines = [f"{code} -> {prereq if prereq else '(none)'}" for code, prereq in sorted(prereqs.items())]
+        context += (
+            "\n\n---\n\nCourse prerequisite reference (confirmed from the study plan tables - "
+            "use these exactly, '(none)' means confirmed no prerequisite, not unknown):\n"
+            + "\n".join(ref_lines)
+        )
+
+    if semester_plans:
+        full_glossary = build_code_glossary()
+        ref_lines = []
+        for source, semesters in sorted(semester_plans.items()):
+            ref_lines.append(f"{source}:")
+            for s in semesters:
+                items_text = ", ".join(_format_semester_item(i, full_glossary) for i in s["items"])
+                completeness = "" if s["complete"] else " [INCOMPLETE - table partly unreadable, do not present as the full semester]"
+                ref_lines.append(
+                    f"  Year {s['year']}, {s['semester']} Semester "
+                    f"({s['credit_hours']} Cr total): {items_text}{completeness}"
+                )
+        context += (
+            "\n\n---\n\nSemester plan reference (official, already-sequenced grouping; "
+            "every course below is 3 credit hours - that figure is not missing or "
+            "unconfirmed, it's uniform across the whole program):\n" + "\n".join(ref_lines)
+        )
+
+    return context
+
+
+def ask(question, client, history=None, current_topic=""):
+    history = history or []
+
+    retrieval_question, updated_topic = condense_question(history, question, client, current_topic)
+    # The rewritten question is supposed to spell out an unambiguous topic (e.g.
+    # "Bachelor of Computer Science" rather than just "Computer Science"), but
+    # that depends on the condensing LLM actually following that instruction
+    # every time. The topic is already tracked reliably turn-to-turn (that's the
+    # whole point of persisting it independently - see condense_question's
+    # docstring), so it's prepended to what's actually searched on rather than
+    # trusting it to have been woven into the question sentence itself. This is
+    # what disambiguates a program family like Bachelor vs Master Computer
+    # Science for retrieve.py's deterministic rerank, even on a turn where the
+    # LLM rewrite forgot to spell it out.
+    search_query = f"{updated_topic} — {retrieval_question}" if updated_topic else retrieval_question
+    chunks = retrieve(search_query, top_k=TOP_K)
+    debug = {
+        "topic_before": current_topic,
+        "topic_after": updated_topic,
+        "retrieval_question": retrieval_question,
+        "search_query": search_query,
+        "chunks": [(c["source"], c["page"], c["match_type"]) for c in chunks[:MAX_CONTEXT_CHUNKS]],
+    }
+    if not chunks:
+        return "I couldn't find anything relevant in the documents to answer that.", [], updated_topic, debug
+
+    glossary = get_relevant_glossary(retrieval_question, chunks[:MAX_CONTEXT_CHUNKS])
+    prereqs = get_relevant_prereqs(retrieval_question, chunks[:MAX_CONTEXT_CHUNKS])
+    # Two independent ways to find a semester plan to attach: whichever source
+    # the retrieved chunks happen to belong to, AND whichever program the
+    # search text names outright. The second one is the reliable one - a
+    # question like "what should I take my first year" doesn't semantically
+    # resemble a table of course codes, so the table chunk can easily miss
+    # top_k even when the program itself is unambiguous. Merged rather than
+    # either-or, since the chunk-based one costs nothing extra when it does
+    # happen to agree.
+    semester_plans = {
+        **get_relevant_semester_plan(chunks[:MAX_CONTEXT_CHUNKS]),
+        **get_semester_plan_for_text(search_query),
+    }
+    context = build_context(chunks, glossary, prereqs, semester_plans)
+    user_message = f"Context:\n\n{context}\n\nQuestion: {question}"
+
+    # include recent conversation turns so the model keeps track of what's
+    # being discussed too, not just the retrieval step - sanitized to
+    # role/content only, since history messages may carry extra keys (like
+    # "sources") that the API doesn't expect
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    for m in history[-6:]:
+        messages.append({"role": m["role"], "content": m["content"]})
+    messages.append({"role": "user", "content": user_message})
+
+    # gpt-oss-20b is a reasoning model: on some questions (short/odd
+    # follow-ups like "mention the weekend dates only" have triggered this in
+    # practice) it can spend its whole token budget "thinking" and the final
+    # answer field comes back empty or None - st.write(None/"") then renders
+    # as a totally blank bubble with no indication anything went wrong.
+    # reasoning_effort="low" leaves more of the budget for the actual answer
+    # (this is a context-grounded lookup, not a task that needs heavy
+    # reasoning, so low effort costs nothing in quality) and is used as the
+    # default for exactly that reason; if it still comes back empty, one
+    # retry at the default effort is tried before giving up and saying so
+    # explicitly instead of showing nothing.
+    answer = _complete(client, messages, temperature=0.2, reasoning_effort="low")
+    if not answer:
+        answer = _complete(client, messages, temperature=0.2)
+    if not answer:
+        answer = (
+            "Sorry, I wasn't able to put together an answer to that one - could "
+            "you try rephrasing the question?"
+        )
+    # de-duplicate by (source, page) - multiple chunks can come from the same
+    # page, but there's no need to list that page twice in the citations
+    seen = set()
+    sources = []
+    for c in chunks[:MAX_CONTEXT_CHUNKS]:
+        key = (c["source"], c["page"])
+        if key not in seen:
+            seen.add(key)
+            sources.append(key)
+    return answer, sources, updated_topic, debug
+
+
+def main():
+    load_dotenv()
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        print("Error: GROQ_API_KEY not found. Create a .env file in this folder with:")
+        print("  GROQ_API_KEY=your_key_here")
+        sys.exit(1)
+
+    client = Groq(api_key=api_key)
+
+    if len(sys.argv) > 1:
+        question = " ".join(sys.argv[1:])
+        answer, sources, _, _ = ask(question, client)
+        print(answer)
+        print("\nSources:")
+        for source, page in sources:
+            print(f"  - {source} (page {page})")
+        return
+
+    print("AskASU chat. Type a question, or 'quit' to exit.\n")
+    history = []
+    current_topic = ""
+    while True:
+        question = input("You: ").strip()
+        if question.lower() in ("quit", "exit"):
+            break
+        if not question:
+            continue
+        answer, sources, current_topic, debug = ask(question, client, history=history, current_topic=current_topic)
+        if os.environ.get("ASKASU_DEBUG"):
+            print(f"[debug] topic: {debug['topic_before']!r} -> {debug['topic_after']!r}")
+            print(f"[debug] retrieval question: {debug['retrieval_question']!r}")
+            print(f"[debug] chunks: {debug['chunks']}")
+        print(f"\nAskASU: {answer}")
+        print("Sources:", ", ".join(f"{s} (p.{p})" for s, p in sources))
+        print()
+        history.append({"role": "user", "content": question})
+        history.append({"role": "assistant", "content": answer})
+
+
+if __name__ == "__main__":
+    main()

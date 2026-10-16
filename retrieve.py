@@ -1,0 +1,618 @@
+"""Shared retrieval logic for AskASU: exact course-code matching plus
+semantic search over a local numpy-based vector store. Used by both
+query.py (manual testing) and chat.py (the LLM answer layer).
+
+Note: this does NOT use chromadb. chromadb pulls in grpcio (for an
+OpenTelemetry exporter it imports unconditionally at import time), and on
+locked-down/managed machines that native DLL can get blocked by Windows
+Application Control policy, crashing the whole script before it even runs.
+fastembed + plain numpy cosine similarity does the same job with zero
+grpc/telemetry dependencies.
+"""
+
+import re
+import json
+import numpy as np
+from fastembed import TextEmbedding
+
+CHUNKS_PATH = "data/chunks/chunks.jsonl"
+VECTOR_DIR = "data/vector_store"
+EMBEDDINGS_PATH = f"{VECTOR_DIR}/embeddings.npy"
+METADATA_PATH = f"{VECTOR_DIR}/metadata.jsonl"
+MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+
+# Matches course codes like "CSC 437", "CSC437", "ENG 111"
+CODE_PATTERN = re.compile(r"\b([A-Z]{2,4})\s?-?\s?(\d{3})\b")
+
+# Matches a course-heading line like "CSC 241 - Scientific Research Methods" or
+# "CSC426-Graduation Project 2". Anchored to a line start/end (via MULTILINE
+# and the trailing lookahead) so it can't span across a line break and latch
+# onto an unrelated mid-sentence mention of the same code elsewhere.
+TITLE_PATTERN = re.compile(
+    r"(?m)^[ \t]*([A-Z]{2,4})[ \t]?(\d{3})[ \t]*-[ \t]*([A-Z][^\n(]{2,60}?)[ \t]*(?=\n|\(|$)"
+)
+# Matches a course-table row like "6 | CSC 437 | Cloud computing | CSC 332 | ..."
+PIPE_PATTERN = re.compile(r"\|\s*([A-Z]{2,4}\s?\d{3})\s*\|\s*([^|]+?)\s*\|")
+
+# Matches a cleanly-OCR'd study-plan table row: a row number, a course code, a
+# title, an optional prerequisite (another code, a literal "-", or nothing),
+# then exactly three trailing numeric columns (credit, credit, NOF level) -
+# e.g. "4 CSC 203 Mathematics 2 CSC 101 3 12 6" or "3 CSC 101 Mathematics 1 3
+# 12 6". Anchored on those three trailing numbers so it only fires on rows
+# that are intact enough to trust - a garbled OCR row (misaligned columns,
+# junk characters) simply won't match rather than risk extracting a wrong
+# prerequisite. This is deliberately conservative: it's meant to catch the
+# well-formed Bachelor/Master study-plan tables, not force a match everywhere.
+PREREQ_ROW_PATTERN = re.compile(
+    r"(?m)^[ \t]*\d+[ \t]+([A-Z]{2,4}[ \t]?\d{3})[ \t]+(.*?)[ \t]+"
+    r"(?:([A-Z]{2,4}[ \t]?\d{3})|-)?[ \t]*(\d+)[ \t]+(\d+)[ \t]+(\d+)[ \t]*$"
+)
+
+# Matches an explicit "(Prerequisite: CODE)" / "(Prerequisite: CODE & CODE)"
+# annotation at the end of a course-description paragraph - a second,
+# independent source for prerequisites, found in the "Course Description"
+# sections (separate from the study-plan tables PREREQ_ROW_PATTERN reads).
+# This text is plain prose, not a table, so it's far less prone to the column
+# misalignment that makes the study-plan tables unreliable - and it covers
+# plenty of courses (e.g. CSC 221) whose study-plan table row got cut off or
+# garbled. Paired with the nearest preceding course heading in the same chunk
+# by build_prereq_map(), same as TITLE_PATTERN is for build_code_glossary().
+PREREQ_ANNOTATION_PATTERN = re.compile(r"\(Prerequisite:?\s*([^)]+)\)", re.I)
+
+# Matches a study-plan semester header like "Year 1 — First Semester (15 Cr)".
+SEMESTER_HEADER_PATTERN = re.compile(
+    r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—\-][ \t]*(First|Second)[ \t]+Semester[ \t]*\([ \t]*(\d+)[ \t]*Cr\)"
+)
+# The row's OWN course code - just the first code right after the leading row
+# number, before the title/prerequisite/credit columns. Deliberately looser
+# than PREREQ_ROW_PATTERN (which requires the whole row to be intact) because
+# here we only need to know which course the row IS, not its prerequisite -
+# so a row mangled later on (like Database Systems' cut-off credit columns)
+# still contributes its code.
+SEMESTER_ROW_CODE_PATTERN = re.compile(r"(?m)^[ \t]*\d+[ \t]+([A-Z]{2,4}[ \t]?\d{3})\b")
+# A codeless elective slot, e.g. "2 - University Elective (Group 1) 3 12 5".
+SEMESTER_ELECTIVE_PATTERN = re.compile(
+    r"(?m)^[ \t]*\d+[ \t]+-[ \t]+([A-Z][^\n]{2,60}?)[ \t]+\d+[ \t]+\d+[ \t]+\d+[ \t]*$"
+)
+# A semester's segment runs from its header to the next header - except the
+# LAST header in a document, which has no following header to bound it and
+# would otherwise swallow every unrelated section after it (course
+# descriptions, elective catalogs, ...). This caps how far any segment is
+# read, bounded or not: comfortably more than the ~6-row table a semester
+# actually has, nowhere near enough to reach the next section.
+_SEMESTER_SEGMENT_MAX_CHARS = 420
+
+_all_chunks_cache = None
+_model_cache = None
+_vector_store_cache = None  # (embeddings: np.ndarray, metadata: list[dict])
+_glossary_cache = None  # {"CSC 437": "Cloud Computing", ...}
+_prereq_cache = None  # {"CSC 203": "CSC 101", "CSC 101": ""} ("" = confirmed no prerequisite)
+_semester_plan_cache = None  # {source: [{"year", "semester", "credit_hours", "items", "complete"}, ...]}
+
+
+def _normalize_code(code):
+    return re.sub(r"([A-Z]+)[ \t]?(\d{3})", r"\1 \2", code.strip())
+
+
+def load_all_chunks():
+    global _all_chunks_cache
+    if _all_chunks_cache is None:
+        chunks = []
+        with open(CHUNKS_PATH, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    chunks.append(json.loads(line))
+        _all_chunks_cache = chunks
+    return _all_chunks_cache
+
+
+def get_model():
+    global _model_cache
+    if _model_cache is None:
+        _model_cache = TextEmbedding(model_name=MODEL_NAME)
+    return _model_cache
+
+
+def get_vector_store():
+    global _vector_store_cache
+    if _vector_store_cache is None:
+        try:
+            embeddings = np.load(EMBEDDINGS_PATH)
+        except FileNotFoundError:
+            raise FileNotFoundError(
+                f"{EMBEDDINGS_PATH} not found. Run `python embed_chunks.py` first."
+            )
+        metadata = []
+        with open(METADATA_PATH, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    metadata.append(json.loads(line))
+        _vector_store_cache = (embeddings, metadata)
+    return _vector_store_cache
+
+
+def _clean_title(title):
+    title = title.strip().rstrip(".").strip()
+    # common OCR confusions for Roman numeral I/II at the end of a title
+    # (e.g. "Object Oriented Programming |" -> "... I", "... Il" -> "... II")
+    if title.endswith(" |"):
+        title = title[:-1] + "I"
+    elif title.endswith(" Il"):
+        title = title[:-2] + "II"
+    return title
+
+
+def _is_sane_title(title):
+    words = title.split()
+    return 1 <= len(words) <= 8 and not title.islower()
+
+
+def build_code_glossary():
+    """Scan every chunk once for 'CODE - Title' style course headings and
+    table rows, building a {code: title} lookup. Used to resolve a course
+    code mentioned in passing (e.g. a prerequisite) to its actual title, even
+    when that course's own description chunk wasn't itself retrieved."""
+    global _glossary_cache
+    if _glossary_cache is not None:
+        return _glossary_cache
+
+    glossary = {}
+    for chunk in load_all_chunks():
+        text = chunk["text"]
+        for m in TITLE_PATTERN.finditer(text):
+            code = f"{m.group(1)} {m.group(2)}"
+            title = _clean_title(m.group(3))
+            if _is_sane_title(title) and code not in glossary:
+                glossary[code] = title
+        for m in PIPE_PATTERN.finditer(text):
+            code = re.sub(r"([A-Z]+)\s?(\d{3})", r"\1 \2", m.group(1).strip())
+            title = m.group(2).strip()
+            if re.match(r"^\d+$", title):
+                continue
+            title = _clean_title(title)
+            if _is_sane_title(title) and code not in glossary:
+                glossary[code] = title
+
+    _glossary_cache = glossary
+    return glossary
+
+
+def get_relevant_glossary(question, chunks):
+    """Given the question and the retrieved chunks, find every course code
+    mentioned anywhere in them and resolve it to a title where possible."""
+    glossary = build_code_glossary()
+    mentioned_codes = set(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(question.upper()))
+    for chunk in chunks:
+        mentioned_codes.update(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(chunk["text"].upper()))
+
+    return {code: glossary[code] for code in mentioned_codes if code in glossary}
+
+
+def _prereqs_from_tables():
+    """{code: prereq_code_or_""} from intact study-plan table rows (see
+    PREREQ_ROW_PATTERN). "" means the row was clearly parsed and its
+    prerequisite column was empty - a confirmed "no prerequisite", not an
+    unknown. A garbled/misaligned row (like Database Systems' cut-off row in
+    the Year 2 table) just won't match, rather than risk extracting a wrong
+    prerequisite from it."""
+    prereqs = {}
+    for chunk in load_all_chunks():
+        for m in PREREQ_ROW_PATTERN.finditer(chunk["text"]):
+            code = _normalize_code(m.group(1))
+            prereq = _normalize_code(m.group(3)) if m.group(3) else ""
+            if code == prereq:
+                # a course can't be its own prerequisite - this means the row
+                # didn't actually line up the way the pattern assumed, so
+                # skip it rather than record something we know is wrong
+                continue
+            if code not in prereqs:
+                prereqs[code] = prereq
+    return prereqs
+
+
+def _prereqs_from_descriptions():
+    """{code: "CODE" or "CODE & CODE"} from "(Prerequisite: ...)" annotations
+    in the Course Description sections, paired with the nearest preceding
+    "CODE - Title" heading in the same chunk. This is the source that catches
+    Database Systems (CSC 221) and everything else whose study-plan table row
+    didn't survive OCR intact - it's plain-prose text labeled "Prerequisite:"
+    rather than a table column, so there's nothing to misalign."""
+    prereqs = {}
+    for chunk in load_all_chunks():
+        text = chunk["text"]
+        headings = list(TITLE_PATTERN.finditer(text))
+        for i, h in enumerate(headings):
+            start = h.end()
+            end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
+            ann = PREREQ_ANNOTATION_PATTERN.search(text[start:end])
+            if not ann:
+                continue
+            code = _normalize_code(f"{h.group(1)} {h.group(2)}")
+            prereq_codes = [
+                _normalize_code(f"{cm.group(1)} {cm.group(2)}")
+                for cm in CODE_PATTERN.finditer(ann.group(1))
+            ]
+            prereq_codes = [p for p in prereq_codes if p != code]
+            if prereq_codes and code not in prereqs:
+                prereqs[code] = " & ".join(prereq_codes)
+    return prereqs
+
+
+def build_prereq_map():
+    """Combine both deterministic prerequisite sources into one {code:
+    prereq_or_""} lookup. Built this way instead of leaving prerequisite
+    lookup to the LLM reading raw OCR text at answer time, because that text
+    is noisy enough that the model has been observed inventing a
+    self-referential prerequisite, missing a real one, and reporting "no
+    prerequisite" for a course whose row was simply cut off - three different
+    wrong answers from three different turns reading the same messy tables.
+    A regex either matches cleanly or it doesn't, so this is deterministic
+    where the LLM was not. The description-annotation source takes priority
+    on conflict since it's unambiguous prose rather than a table column, and
+    it also covers courses the study-plan tables don't resolve cleanly at
+    all; the table source still contributes confirmed "no prerequisite"
+    entries the description text never asserts either way."""
+    global _prereq_cache
+    if _prereq_cache is not None:
+        return _prereq_cache
+
+    prereqs = _prereqs_from_tables()
+    prereqs.update(_prereqs_from_descriptions())
+    _prereq_cache = prereqs
+    return prereqs
+
+
+def get_relevant_prereqs(question, chunks):
+    """Given the question and the retrieved chunks, find every course code
+    mentioned anywhere in them and resolve its prerequisite deterministically,
+    where the table row was intact enough to parse with confidence."""
+    prereq_map = build_prereq_map()
+    mentioned_codes = set(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(question.upper()))
+    for chunk in chunks:
+        mentioned_codes.update(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(chunk["text"].upper()))
+
+    return {code: prereq_map[code] for code in mentioned_codes if code in prereq_map}
+
+
+def build_semester_plan():
+    """Scan each source document once for "Year N — First/Second Semester (M
+    Cr)" headers and, for each one, the course codes (and codeless elective
+    slots) that follow it before the next header - building {source:
+    [{"year", "semester", "credit_hours", "items", "complete"}, ...]}.
+
+    This exists because asking the LLM to work out "which courses belong to
+    this semester" by reading the raw study-plan table itself has produced
+    answers that recommend courses whose prerequisites were never assigned to
+    an earlier semester, and course loads well under a normal full-time
+    schedule - the model was improvising its own "good courses to start
+    with" list instead of reporting the program's actual, already-sequenced
+    semester assignment. A regex against the table's own row numbers and
+    headers doesn't have that failure mode.
+
+    `credit_hours` is the semester's declared total from its own header, used
+    only to flag coverage - `complete` is True when the number of items found
+    (at 3 credit hours each, the uniform course weight in this corpus)
+    accounts for that whole total, and False when the table was too garbled
+    to recover some of it (e.g. a semester with a row cut off mid-OCR), so
+    the reference block built from this never claims a partial list is the
+    whole semester.
+    """
+    global _semester_plan_cache
+    if _semester_plan_cache is not None:
+        return _semester_plan_cache
+
+    by_source = {}
+    for chunk in load_all_chunks():
+        by_source.setdefault(chunk["source"], []).append(chunk)
+
+    plans = {}
+    for source, source_chunks in by_source.items():
+        source_chunks.sort(key=lambda c: c["page"])
+        text = "\n".join(c["text"] for c in source_chunks)
+        headers = list(SEMESTER_HEADER_PATTERN.finditer(text))
+        if not headers:
+            continue
+
+        semesters = []
+        for i, h in enumerate(headers):
+            start = h.end()
+            natural_end = headers[i + 1].start() if i + 1 < len(headers) else len(text)
+            end = min(natural_end, start + _SEMESTER_SEGMENT_MAX_CHARS)
+            segment = text[start:end]
+
+            positioned_items = [
+                (m.start(), _normalize_code(m.group(1)))
+                for m in SEMESTER_ROW_CODE_PATTERN.finditer(segment)
+            ]
+            positioned_items += [
+                (m.start(), f"[elective: {m.group(1).strip()}]")
+                for m in SEMESTER_ELECTIVE_PATTERN.finditer(segment)
+            ]
+            positioned_items.sort()
+            items = [item for _, item in positioned_items]
+            if not items:
+                continue
+
+            credit_hours = int(h.group(3))
+            semesters.append({
+                "year": int(h.group(1)),
+                "semester": h.group(2),
+                "credit_hours": credit_hours,
+                "items": items,
+                "complete": len(items) * 3 >= credit_hours,
+            })
+
+        if semesters:
+            plans[source] = semesters
+
+    _semester_plan_cache = plans
+    return plans
+
+
+def get_relevant_semester_plan(chunks):
+    """Return the full semester-by-semester plan for every source document
+    represented in `chunks`. Unlike the glossary/prerequisite lookups, this
+    isn't filtered down to codes mentioned in the question - the model needs
+    to see the whole program's structure to pick out the right year/semester
+    itself (including resolving something like "second semester" relative to
+    whatever year the conversation already established)."""
+    plans = build_semester_plan()
+    sources = {c["source"] for c in chunks}
+    return {source: plans[source] for source in sources if source in plans}
+
+
+def _program_label(source):
+    """Turn a source filename into the human program name it belongs to,
+    stripping the page-range/part suffix that varies between files of the
+    same program (e.g. "Bachelor-Computer-Science-3-6.pdf" and
+    "...-7-20.pdf" are both "Bachelor Computer Science")."""
+    base = re.sub(r"\.pdf$", "", source, flags=re.I)
+    base = re.sub(r"[-]?\d+(?:-\d+)?$", "", base)
+    return base.replace("-", " ").replace("_", " ").strip()
+
+
+_SEMESTER_PLAN_STOPWORDS = {"in", "of", "the", "and"}
+
+
+def get_semester_plan_for_text(text):
+    """Return the full semester-by-semester plan for whichever program(s)
+    `text` names outright, independent of which chunks semantic search
+    happened to retrieve.
+
+    get_relevant_semester_plan() above only has data to offer when the
+    study-plan chunk itself made it into the retrieved set - but that's an
+    embedding-similarity roll of the dice for a question like "what courses
+    should I take my first year", which doesn't semantically resemble a
+    table of course codes nearly as much as it resembles the prose in a
+    course description or an advising FAQ. The program name, by contrast, is
+    reliably present: condense_question() is already instructed to spell out
+    "Bachelor of Computer Science" / "Master of Computer Science" etc. in the
+    topic, and chat.ask() prepends that topic to the text searched on. So
+    this checks that text directly against each program's own name instead
+    of hoping the right chunk surfaced - a program is only matched when every
+    significant word of its name (minus "in"/"of"/"the"/"and") appears in the
+    text, so an unqualified, ambiguous mention like bare "computer science" -
+    with neither "bachelor" nor "master" - matches nothing, same as leaving
+    it to chunk retrieval would."""
+    plans = build_semester_plan()
+    lowered = text.lower()
+    matched = {}
+    for source, semesters in plans.items():
+        label_words = [w for w in _program_label(source).lower().split() if w not in _SEMESTER_PLAN_STOPWORDS]
+        if label_words and all(w in lowered for w in label_words):
+            matched[source] = semesters
+    return matched
+
+
+def exact_code_matches(question, chunks=None):
+    """Find any course-code-like tokens in the question (e.g. 'CSC 437') and
+    return chunks whose text literally contains that code. Semantic search
+    alone is unreliable for exact codes/numbers, so this catches them directly."""
+    chunks = chunks if chunks is not None else load_all_chunks()
+    codes = set(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(question.upper()))
+    if not codes:
+        return []
+
+    matches = []
+    for chunk in chunks:
+        text_upper = chunk["text"].upper()
+        for code in codes:
+            if code in text_upper or code.replace(" ", "") in text_upper.replace(" ", ""):
+                matches.append(chunk)
+                break
+    return matches
+
+
+# A small set of {trigger keyword: must-include chunk phrase} pairs for policy
+# facts that are easy for semantic search to miss entirely, because the
+# question doesn't phrase things the way the source document does. "what
+# about summer semester" doesn't semantically resemble "4.5.1 Definitions...
+# 17. Academic Year: ...", even though that's exactly the Handbook's answer
+# ("two compulsory semesters and an optional summer semester") - and it has
+# produced an answer that flatly denies summer semesters exist at all, which
+# contradicts the Handbook's own definition and its summer-specific fees for
+# Computer Science students. Same shape as exact_code_matches() above (find
+# by literal text, don't leave it to embedding luck), just keyed on a
+# whole-document policy phrase instead of a course code. Checked across
+# whitespace because the source PDF sometimes wraps the phrase mid-line.
+_KEYWORD_GUARANTEED_PHRASES = [
+    (re.compile(r"\bsummer\b", re.I), re.compile(r"optional\s+summer\s+semester", re.I)),
+    # "what programs/majors are available" doesn't semantically resemble a
+    # table titled "5 Fees and Refund Policy / 5.1 Tuition" - but that table,
+    # broken down by college, is the only place in the Handbook that actually
+    # names every degree program ASU offers. Without this, the model has
+    # answered that the Handbook "does not list specific degree programs,"
+    # which is false - it does, just inside a fees table semantic search
+    # doesn't associate with the question. Matched on "Bachelor's/Master's
+    # Degree in" (curly or straight apostrophe - the PDF uses the curly one),
+    # which only appears in that fee table across the whole corpus.
+    (
+        re.compile(
+            r"\bmajors?\b"
+            r"|\b(what|which|list|all)\b[^.?!]{0,25}\b(programs?|programmes?|degrees?)\b"
+            r"|\b(programs?|programmes?|degrees?)\b[^.?!]{0,15}\b(available|offered|offer)\b",
+            re.I,
+        ),
+        re.compile(r"(Bachelor|Master)[’']s Degree in", re.I),
+    ),
+    # "do I have to buy a book for my course" / "are book fees necessary" semantically
+    # pattern-matches the library's lost/damaged-book fee paragraph (it's the only
+    # "book" + "fee" text that scores well), which produced an answer that pointed
+    # the student at the library's lending collection and called buying a book
+    # optional - wrong question answered. The actual evidence that textbook
+    # purchase is a real, unwaived fee is elsewhere: the financial-aid section
+    # explicitly excludes "Books" (alongside "Registration Fees") from any
+    # discount, and a separate section describes the University Bookstore that
+    # "sells all required textbooks". Force both of those in whenever the
+    # question is about book cost/necessity, so the model has the right evidence
+    # instead of just whatever semantic search happened to rank first.
+    (
+        re.compile(
+            r"\btextbooks?\b"
+            r"|\bbook\s*fees?\b"
+            r"|\bbooks?\b[^.?!]{0,30}\b(fee|fees|cost|costs|required|mandatory|optional|buy|buying|purchase|purchasing|need|necessary)\b"
+            r"|\b(buy|buying|purchase|purchasing|need)\b[^.?!]{0,30}\bbooks?\b",
+            re.I,
+        ),
+        re.compile(r"Registration Fees\.\s*•\s*Books\.", re.I),
+    ),
+    (
+        re.compile(
+            r"\btextbooks?\b"
+            r"|\bbook\s*fees?\b"
+            r"|\bbooks?\b[^.?!]{0,30}\b(fee|fees|cost|costs|required|mandatory|optional|buy|buying|purchase|purchasing|need|necessary)\b"
+            r"|\b(buy|buying|purchase|purchasing|need)\b[^.?!]{0,30}\bbooks?\b",
+            re.I,
+        ),
+        re.compile(r"bookstore sells all required textbooks", re.I),
+    ),
+]
+
+
+def keyword_guaranteed_matches(question, chunks=None):
+    """Like exact_code_matches(), but for the policy phrases in
+    _KEYWORD_GUARANTEED_PHRASES: when the question's trigger keyword is
+    present, force-include every chunk containing the paired phrase,
+    regardless of how semantic search would have ranked it."""
+    chunks = chunks if chunks is not None else load_all_chunks()
+    matches = []
+    for trigger, phrase in _KEYWORD_GUARANTEED_PHRASES:
+        if not trigger.search(question):
+            continue
+        for chunk in chunks:
+            if phrase.search(chunk["text"]):
+                matches.append(chunk)
+    return matches
+
+
+# ASU has more than one program sharing a short name - notably a Bachelor's AND a
+# Master's program both called "Computer Science", with separate study plans
+# (Bachelor-Computer-Science-*.pdf vs Master-Computer-Science-*.pdf). A short,
+# generic follow-up like "what about second semester" carries no course code, so
+# semantic search alone has to pick the right degree level purely from embedding
+# similarity - and a cleanly-OCR'd table from the WRONG program can easily score
+# higher than a messier one from the RIGHT program. condense_question() is asked
+# to spell out "Bachelor of Computer Science" / "Master of Computer Science"
+# explicitly so the rewritten question carries that signal, but an LLM rewrite
+# can still drop it - so this is re-checked and enforced deterministically here
+# rather than trusted to prompt-following alone.
+_PROGRAM_FAMILIES = [
+    (("bachelor of computer science", "bachelor computer science", "bachelor in computer science"),
+     "Bachelor-Computer-Science"),
+    (("master of computer science", "master computer science", "master in computer science"),
+     "Master-Computer-Science"),
+]
+# every prefix that belongs to an ambiguous "Computer Science" family - used to
+# demote the non-matching one once a specific degree level is named
+_CS_FAMILY_PREFIXES = tuple(prefix for _, prefix in _PROGRAM_FAMILIES)
+
+
+def _detect_program_prefix(text):
+    """Return the source-filename prefix for the specific degree level named in
+    `text` (e.g. "Bachelor-Computer-Science"), or None if no program in an
+    ambiguous family is named specifically enough to disambiguate."""
+    lowered = text.lower()
+    for keywords, prefix in _PROGRAM_FAMILIES:
+        if any(kw in lowered for kw in keywords):
+            return prefix
+    return None
+
+
+def _rerank_by_program(chunks, detected_prefix):
+    """Push chunks from the OTHER program in the same ambiguous-name family to
+    the back of the list, instead of leaving degree-level disambiguation to
+    embedding similarity alone. Chunks from unrelated sources (the Handbook,
+    other programs) are left exactly where they were."""
+    if not detected_prefix:
+        return chunks
+    preferred, demoted = [], []
+    for chunk in chunks:
+        source = chunk["source"]
+        belongs_to_other_family_member = source.startswith(_CS_FAMILY_PREFIXES) and not source.startswith(detected_prefix)
+        (demoted if belongs_to_other_family_member else preferred).append(chunk)
+    return preferred + demoted
+
+
+def semantic_matches(question, top_k=5):
+    embeddings, metadata = get_vector_store()
+    model = get_model()
+
+    query_vec = np.array(list(model.embed([question]))[0], dtype=np.float32)
+    norm = np.linalg.norm(query_vec)
+    if norm > 0:
+        query_vec = query_vec / norm
+
+    # embeddings are pre-normalized, so a plain dot product is cosine similarity
+    scores = embeddings @ query_vec
+
+    # Pull a wider candidate pool than top_k so that _rerank_by_program() below
+    # has real alternatives to promote when the top scorer turns out to be from
+    # the wrong program - reranking only the already-truncated top_k would have
+    # nothing to fall back on.
+    pool_size = min(len(scores), max(top_k * 3, 15))
+    pool_idx = np.argsort(-scores)[:pool_size]
+
+    pool = [
+        {
+            "source": metadata[i]["source"],
+            "page": metadata[i]["page"],
+            "text": metadata[i]["text"],
+            "distance": float(1 - scores[i]),  # keep "distance" naming to match prior behavior (lower = closer)
+        }
+        for i in pool_idx
+    ]
+
+    detected_prefix = _detect_program_prefix(question)
+    pool = _rerank_by_program(pool, detected_prefix)
+    return pool[:top_k]
+
+
+def retrieve(question, top_k=5):
+    """Combined retrieval: exact course-code matches first, then
+    keyword-guaranteed policy phrases, then semantic matches, de-duplicated
+    by (source, page, text)."""
+    exact = exact_code_matches(question)
+    keyword_guaranteed = keyword_guaranteed_matches(question)
+    semantic = semantic_matches(question, top_k=top_k)
+
+    seen = set()
+    combined = []
+    for chunk in exact:
+        key = (chunk["source"], chunk["page"], chunk["text"])
+        if key not in seen:
+            seen.add(key)
+            combined.append({**chunk, "match_type": "exact"})
+    for chunk in keyword_guaranteed:
+        key = (chunk["source"], chunk["page"], chunk["text"])
+        if key not in seen:
+            seen.add(key)
+            combined.append({**chunk, "match_type": "keyword"})
+    for chunk in semantic:
+        key = (chunk["source"], chunk["page"], chunk["text"])
+        if key not in seen:
+            seen.add(key)
+            combined.append({**chunk, "match_type": "semantic"})
+
+    return combined
