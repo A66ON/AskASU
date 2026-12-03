@@ -276,6 +276,14 @@ course (CSC 351) taught in both tracks - asking about that course is not the sam
 asking about the AI track. Otherwise "Bachelor of Computer Science" means the general \
 programme.
 
+Likewise the Bachelor of Business Administration has a Business Analytics track and a \
+Human Resources track. Name the track in the topic and rewritten question ("Bachelor \
+of Business Administration Business Analytics Track" / "... Human Resources Track") \
+when the student is asking about one. "Human Resources Management" on its own is also \
+a course (BA 231) in all three - asking about that course is not the same as asking \
+about the Human Resources track. Otherwise "Bachelor of Business Administration" means \
+the general programme.
+
 Likewise, ASU has two different law degrees: the "Bachelor in Law" (taught in \
 Arabic, course codes like LAW 111 / NLAW 221) and the "LLB (Hons) Law" (taught in \
 English, module codes like ASU_4_LOC). Never write just "Law" or "law degree" as the \

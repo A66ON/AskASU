@@ -73,10 +73,26 @@ SOURCE_TEXT_CORRECTIONS = {
         ("artificial intelligence. Prerequisite: MIS 467", "artificial intelligence. Prerequisite: MIS 442",
          "MIS 467 listed as its own prerequisite (impossible); replaced with the study plan's value"),
         ("Prerequisite: BA 496", "Prerequisite: BA 392",
-         "BA 496 exists nowhere in ASU's documents; replaced with the study plan's value"),
+         "BA 496 is the Human Resources track's capstone (Applied Research in HRM), not a "
+         "Business Analytics course - a copy-paste mix-up between the two tracks' descriptions "
+         "(spotted by Omar once the HR track was added; an earlier version of this note wrongly "
+         "called BA 496 nonexistent). Replaced with this track's own study-plan value"),
         # NOT corrected - genuine disagreements, both plausible, left for ASU to
         # confirm: MIS 314 (plan BA251, description MIS 211) and MIS 345 (plan
         # BA231, description MIS 344).
+    ],
+    "Human-Resources-Track-SP.pdf": [
+        ("5 ST101 Principles of Statistics", "5 STA101 Principles of Statistics",
+         "same 'ST101' typo as the Business Analytics plan; STA101 everywhere else"),
+        # NOT corrected: BA332's prerequisite cell is cut off in the PDF itself
+        # ("BA102 +", last row of page 1). The general BA plan says "BA102 +
+        # ENG102", but the missing part isn't stated here, so it isn't guessed;
+        # retrieve.py skips a prerequisite ending in "+" as incomplete.
+    ],
+    "Human-Resources-Track-Description.pdf": [
+        ("Prerequisite BA 90 + 361 Hrs", "Prerequisite BA361 + 90 Credit Hours",
+         "garbled BA392 prerequisite (the code and the credit-hours figure interleaved); "
+         "the study plan reads 'BA361 + 90 Credit Hours'"),
     ],
 }
 
@@ -100,6 +116,7 @@ def apply_source_corrections(filename, pages_data):
 # Analytics plan. Read cell by cell instead (text_page_by_cells).
 CELL_TEXT_PAGES = {
     "Business-Analytics-Track-SP.pdf": None,
+    "Human-Resources-Track-SP.pdf": None,
 }
 
 def text_page_by_cells(page):

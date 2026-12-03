@@ -239,6 +239,11 @@ def build_code_glossary():
             title = _clean_title(m.group(2))
             if code in glossary or _AMBIGUOUS_PREREQ_IN_TITLE.search(title):
                 continue
+            if re.search(r"[/>]|\bscore\b", title, re.I):
+                # the prerequisite column leaked into the title: "ENG111
+                # Upper-Intermediate English Oxford test score > 50 /ENG098"
+                # gave ENG 111 the title "... Oxford test score > 50 /"
+                continue
             if _is_sane_title(title):
                 glossary[code] = title
 
@@ -279,6 +284,10 @@ def _split_row_prereq(region, own_code):
         return None
     title, column = region[:start.start()].strip(), region[start.start():].strip()
     if not title or re.search(r"[/>]|\bor\b|score", title, re.I) or not _PREREQ_COLUMN_FULL.fullmatch(column):
+        return None
+    if re.search(r"[+&,]\s*$", column):
+        # ends mid-list - the cell is cut off in the source (HR track's
+        # "BA102 +"); recording just "BA 102" would silently drop a requirement
         return None
     codes = [_normalize_code(c) for c in re.findall(r"[A-Z]{2,4}[ \t]?\d{3,4}", column)]
     if own_code in codes:
@@ -652,6 +661,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # select the AI track's plan.
     "BS-in-Computer-science-AI-track": "Bachelor of Computer Science AI Track",
     "Business-Analytics-Track": "Bachelor of Business Administration Business Analytics Track",
+    "Human-Resources-Track": "Bachelor of Business Administration Human Resources Track",
 }
 
 
@@ -865,7 +875,7 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # Business Administration and its Business Analytics track share most of
 # their codes - including BA 344, which is Supply Chain Management in both
 # but ALSO the track plan's (mis)code for Database Systems.
-_BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track")
+_BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
 #  promote). Checked in order, first match wins - so the LLB entry, whose
@@ -899,6 +909,12 @@ _PROGRAM_FAMILIES = [
     # administration")
     (("business analytics", "analytics track"),
      "Business-Analytics-Track", _BUSINESS_FAMILY_PREFIXES, True),
+    # not "human resource(s)" alone: BA231 Human Resources Management is a
+    # course in all three business programmes, and most HR-track course
+    # names contain the phrase
+    (("human resources track", "human resource track", "hr track", "track in human resources",
+      "human resources management track"),
+     "Human-Resources-Track", _BUSINESS_FAMILY_PREFIXES, True),
     (("business administration",),
      "Bachelor-of-Business-Administration", _BUSINESS_FAMILY_PREFIXES, False),
     (("interior design",),
