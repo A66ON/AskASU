@@ -8,6 +8,7 @@ Reuses chat.ask() from chat.py, so any future change to retrieval or the
 system prompt automatically applies here too.
 """
 
+import importlib
 import os
 from pathlib import Path
 
@@ -16,8 +17,21 @@ from dotenv import load_dotenv
 from groq import Groq
 
 import chat
+import retrieve
 
-LOGO_PATH = Path(__file__).parent / "assets" / "asu_logo.png"
+APP_DIR = Path(__file__).parent
+LOGO_PATH = APP_DIR / "assets" / "asu_logo.png"
+
+# The question-answering pipeline: its code, and the data it loads into
+# memory once and then keeps (retrieve.py caches the vector store, chunks,
+# glossary, prerequisite map and semester plans at module level).
+PIPELINE_FILES = [
+    "chat.py",
+    "retrieve.py",
+    "data/chunks/chunks.jsonl",
+    "data/vector_store/embeddings.npy",
+    "data/vector_store/metadata.jsonl",
+]
 USER_AVATAR = ":material/person:"  # a plain person, not a graduation-cap emoji
 
 st.set_page_config(page_title="AskASU", page_icon=str(LOGO_PATH), layout="wide")
@@ -210,6 +224,41 @@ div[data-testid="stButton"] button:hover {{
 """
 
 
+def _pipeline_signature():
+    """(path, modified time, size) for each pipeline file - cheap: reads file
+    metadata, not contents."""
+    signature = []
+    for rel in PIPELINE_FILES:
+        try:
+            info = (APP_DIR / rel).stat()
+            signature.append((rel, info.st_mtime_ns, info.st_size))
+        except FileNotFoundError:
+            signature.append((rel, None, None))
+    return tuple(signature)
+
+
+@st.cache_resource(max_entries=1)
+def get_pipeline(signature):
+    """The chat module to answer with, reloaded whenever the pipeline files
+    change.
+
+    Streamlit reruns app.py on every interaction, but modules it imports stay
+    loaded for the life of the server process - and retrieve.py keeps the
+    knowledge base it loaded in memory. After several pushes on 2026-12-03,
+    the live app kept answering from an older version (it knew the Law
+    programmes but not Interior Design, Business Administration or Human
+    Resources) until it was rebooted by hand. Keying this cache on the files'
+    signature means a changed file gets a fresh retrieve + chat (which also
+    clears retrieve.py's in-memory caches) on the next question. retrieve is
+    reloaded first because chat imports names from it. This can't help if
+    the hosting service never pulls the new files at all - then a reboot is
+    still needed."""
+    print("[AskASU] pipeline files changed or first load - (re)loading retrieve.py and chat.py", flush=True)
+    importlib.reload(retrieve)
+    importlib.reload(chat)
+    return chat
+
+
 @st.cache_resource
 def get_client():
     # On Streamlit Community Cloud, the key comes from the app's "Secrets"
@@ -307,7 +356,8 @@ def main():
 
         with st.chat_message("assistant", avatar=str(LOGO_PATH)):
             with st.spinner("Looking that up..."):
-                answer, sources, topic, _debug = chat.ask(
+                pipeline = get_pipeline(_pipeline_signature())
+                answer, sources, topic, _debug = pipeline.ask(
                     question,
                     client,
                     history=history,
