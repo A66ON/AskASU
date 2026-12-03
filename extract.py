@@ -52,6 +52,32 @@ SOURCE_TEXT_CORRECTIONS = {
          "Uncorrected, the code parser read a course 'BABA 465', so BA 465's title and "
          "prerequisite were filed under the wrong code"),
     ],
+    # Business Analytics track: code inconsistencies between its own study
+    # plan and descriptions (found by Omar cross-checking the two). Only
+    # corrected where the intended value is certain from the source itself.
+    "Business-Analytics-Track-SP.pdf": [
+        ("6 BA344 Database Systems MIS211", "6 MIS344 Database Systems MIS211",
+         "BA344 is used twice in the plan (Database Systems in Year 3, Supply Chain Management in "
+         "Year 4); the track's own description file calls Database Systems MIS 344. Uncorrected, "
+         "the two courses merged: BA 344 got Database Systems' prerequisite (MIS 211)"),
+        ("5 ST101 Principles of Statistics", "5 STA101 Principles of Statistics",
+         "'ST101' here only; Principles of Statistics is STA101 everywhere else, incl. this plan's "
+         "own BA241 prerequisite"),
+    ],
+    "Business-Analytics-Track-Description.pdf": [
+        ("SAT 301 Business Statistics", "STA 301 Business Statistics",
+         "heading typo; the study plan (and MIS 442's prerequisite) say STA301. Uncorrected, asking "
+         "about STA 301 never retrieved this description"),
+        ("databases in business analysis. Prerequisite MIS 344", "databases in business analysis. Prerequisite MIS 211",
+         "MIS 344 listed as its own prerequisite (impossible); replaced with the study plan's value"),
+        ("artificial intelligence. Prerequisite: MIS 467", "artificial intelligence. Prerequisite: MIS 442",
+         "MIS 467 listed as its own prerequisite (impossible); replaced with the study plan's value"),
+        ("Prerequisite: BA 496", "Prerequisite: BA 392",
+         "BA 496 exists nowhere in ASU's documents; replaced with the study plan's value"),
+        # NOT corrected - genuine disagreements, both plausible, left for ASU to
+        # confirm: MIS 314 (plan BA251, description MIS 211) and MIS 345 (plan
+        # BA231, description MIS 344).
+    ],
 }
 
 def apply_source_corrections(filename, pages_data):
@@ -65,11 +91,61 @@ def apply_source_corrections(filename, pages_data):
         print(f"  corrected {hits}x {wrong!r} -> {right!r}")
     return pages_data
 
+# Study-plan tables that DO have a real text layer, but where plain
+# extract_text() breaks rows apart: a cell that wraps onto two lines comes
+# out as separate lines above and below the row ("BA101 + CS104+" /
+# "4 MIS211 Management Information Systems 3 12 6" / "ENG102"), so the
+# row parser saw an empty prerequisite column - a "confirmed no
+# prerequisite" - for MIS211, BA361, BA392 and BA464 in the Business
+# Analytics plan. Read cell by cell instead (text_page_by_cells).
+CELL_TEXT_PAGES = {
+    "Business-Analytics-Track-SP.pdf": None,
+}
+
+def text_page_by_cells(page):
+    """Like ocr_page_by_cells, for a page with a real text layer: each table
+    cell's own text (wrapped lines joined), rows written space-separated, and
+    the lines outside the tables kept in position. dedupe_chars() removes the
+    doubled letters some PDFs use to fake bold ("AASSUU" -> "ASU")."""
+    page = page.dedupe_chars()
+    tables = page.find_tables()
+    items = []
+    for table in tables:
+        for row in table.rows:
+            cells = []
+            for box in row.cells:
+                if box is None:
+                    continue
+                text = " ".join((page.crop(box).extract_text() or "").split())
+                if text:
+                    cells.append(_clean_cell(text))
+            if cells:
+                items.append((row.bbox[1], " ".join(cells)))
+    def outside_tables(obj):
+        return not any(t.bbox[0] <= obj["x0"] and obj["x1"] <= t.bbox[2] and t.bbox[1] <= obj["top"] and obj["bottom"] <= t.bbox[3]
+                       for t in tables)
+    for line in page.filter(outside_tables).extract_text_lines():
+        items.append((line["top"], line["text"].strip()))
+    items.sort(key=lambda item: item[0])
+    lines = []
+    for _, text in items:
+        # a semester header spanning the table is found both as a table row
+        # and as a line of text - keep one copy
+        if text and (not lines or lines[-1] != text):
+            lines.append(text)
+    return "\n".join(lines)
+
 def extract_pdf(filepath):
     pages_data = []
     cell_pages = CELL_OCR_PAGES.get(os.path.basename(filepath), False)
+    text_cell_pages = CELL_TEXT_PAGES.get(os.path.basename(filepath), False)
     with pdfplumber.open(filepath) as pdf:
         for i, page in enumerate(pdf.pages):
+            if text_cell_pages is None or (text_cell_pages and i + 1 in text_cell_pages):
+                text = text_page_by_cells(page)
+                if text:
+                    pages_data.append({"page": i + 1, "text": text})
+                continue
             if cell_pages is None or (cell_pages and i + 1 in cell_pages):
                 text = ocr_page_by_cells(page)
                 if text:

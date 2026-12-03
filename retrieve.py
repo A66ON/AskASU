@@ -79,8 +79,9 @@ PREREQ_ANNOTATION_PATTERN = re.compile(r"\(Prerequisite:?\s*((?:[^()]|\([^()]*\)
 # Matches a study-plan semester header like "Year 1 — First Semester (15 Cr)".
 SEMESTER_HEADER_PATTERN = re.compile(
     # "Year 1 — First Semester (15 Cr)"; the Cyber Security track writes
-    # "(18 credit hours)" and has a "Year 3 — Summer (3 credit hours)" term
-    r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—\-]+[ \t]*(First|Second|Summer)(?:[ \t]+Semester)?[ \t]*"
+    # "(18 credit hours)" and has a "Year 3 — Summer (3 credit hours)" term;
+    # the Business Analytics plan uses an en dash ("Year 1 – First")
+    r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—–\-]+[ \t]*(First|Second|Summer)(?:[ \t]+Semester)?[ \t]*"
     r"\([ \t]*(\d+)[ \t]*(?:Cr|[Cc]redit[ \t]+[Hh]ours?)\)"
 )
 # The row's OWN course code - just the first code right after the leading row
@@ -256,6 +257,37 @@ def get_relevant_glossary(question, chunks):
     return {code: glossary[code] for code in mentioned_codes if code in glossary}
 
 
+# Where a study-plan row's prerequisite column starts: a course code, a
+# credit-hours rule, or a department approval.
+_PREREQ_COLUMN_START = re.compile(
+    r"\b[A-Z]{2,4}[ \t]?\d{3,4}\b|\b\d+[ \t]*(?i:credit[ \t]+hours?|hrs|cr\.?h|cr)\b|(?i:\bdept\.?[ \t]*approval\b)"
+)
+# Everything a clean prerequisite column may contain.
+_PREREQ_COLUMN_FULL = re.compile(
+    r"(?:[A-Z]{2,4}[ \t]?\d{3,4}|\d+[ \t]*(?i:credit[ \t]+hours?|hrs|cr\.?h|cr)\b|(?i:dept\.?[ \t]*approval)|[ \t+&,]|\band\b)+"
+)
+
+
+def _split_row_prereq(region, own_code):
+    """Split "<title> <prerequisite column>" from a study-plan row, e.g.
+    "Machine Learning MIS345 + STA301" -> "MIS 345 & STA 301", or
+    "Internship (Accounting) 90 Credit Hours" -> "90 Credit Hours". Returns
+    None when the split isn't clean - e.g. an alternative like "Oxford test
+    score > 50 / ENG098", where taking just the code would drop the rest."""
+    start = _PREREQ_COLUMN_START.search(region)
+    if not start:
+        return None
+    title, column = region[:start.start()].strip(), region[start.start():].strip()
+    if not title or re.search(r"[/>]|\bor\b|score", title, re.I) or not _PREREQ_COLUMN_FULL.fullmatch(column):
+        return None
+    codes = [_normalize_code(c) for c in re.findall(r"[A-Z]{2,4}[ \t]?\d{3,4}", column)]
+    if own_code in codes:
+        return None  # a course can't be its own prerequisite: misaligned row
+    if re.fullmatch(r"(?:[A-Z]{2,4}[ \t]?\d{3,4}|[ \t+&,]|\band\b)+", column):
+        return " & ".join(codes)
+    return _tidy_prereq(column)
+
+
 def _prereqs_from_tables():
     """{code: prereq_code_or_""} from intact study-plan table rows (see
     PREREQ_ROW_PATTERN). "" means the row was clearly parsed and its
@@ -271,13 +303,16 @@ def _prereqs_from_tables():
             prereq = _normalize_code(m.group(3)) if m.group(3) else ""
             if _AMBIGUOUS_PREREQ_IN_TITLE.search(m.group(2)):
                 # The "title" group swallowed part of a prerequisite this
-                # pattern can't represent - several codes ("ENG102+ACC102+
-                # CS104", where only the last would be captured) or a
-                # non-course rule ("90 Credit Hours", which would otherwise be
-                # recorded as a confirmed "no prerequisite"). Seen in the
-                # Accounting study plan. Skip the row: the description
-                # annotations or the raw table text cover these instead.
-                continue
+                # pattern can't represent on its own - several codes
+                # ("ENG102+ACC102+ CS104", where only the last would be
+                # captured) or a non-course rule ("90 Credit Hours", which
+                # would otherwise read as a confirmed "no prerequisite").
+                # Split the title from the prerequisite column instead; if
+                # that isn't clean, skip the row (the description
+                # annotations or the raw table text cover it).
+                prereq = _split_row_prereq(f"{m.group(2)} {m.group(3) or ''}".strip(), code)
+                if prereq is None:
+                    continue
             if code == prereq:
                 # a course can't be its own prerequisite - this means the row
                 # didn't actually line up the way the pattern assumed, so
@@ -329,6 +364,14 @@ def _prereqs_from_descriptions():
     return prereqs
 
 
+def _prereq_key(text):
+    """Order- and format-insensitive form of a prerequisite, so the same
+    requirement written differently by two programmes ("ENG 102 & BA 101 &
+    CS 104" vs "BA101 + CS104+ ENG102") isn't reported as a difference."""
+    parts = re.split(r"\s*(?:[+&,]|\band\b)\s*", _tidy_prereq(text).lower())
+    return tuple(sorted(p.strip() for p in parts if p.strip()))
+
+
 def _tidy_prereq(text):
     """'CSC321&90 credit hours' -> 'CSC 321 & 90 credit hours' (display only)."""
     text = re.sub(r"\b([A-Z]{2,4})[ \t]?(\d{3,4})\b", r"\1 \2", text)
@@ -369,7 +412,7 @@ def build_prereq_map():
     global _prereq_versions_cache
     prereqs, versions = {}, {}
     for code, values in by_code.items():
-        if len(set(values.values())) == 1:
+        if len({_prereq_key(v) for v in values.values()}) == 1:
             prereqs[code] = next(iter(values.values()))
         else:
             # programmes disagree: give the model every version, labelled,
@@ -418,7 +461,8 @@ def get_relevant_prereqs(question, chunks, programme_text=""):
         values = (_prereq_versions_cache or {}).get(code)
         relevant = {label: v for label, v in values.items() if label in named} if values else None
         if relevant:
-            result[code] = next(iter(relevant.values())) if len(set(relevant.values())) == 1 else _format_differing(relevant)
+            same = len({_prereq_key(v) for v in relevant.values()}) == 1
+            result[code] = _tidy_prereq(next(iter(relevant.values()))) if same else _format_differing(relevant)
         else:
             result[code] = prereq_map[code]
     return result
@@ -607,6 +651,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # Intelligence is a course in BOTH tracks, so the course name must not
     # select the AI track's plan.
     "BS-in-Computer-science-AI-track": "Bachelor of Computer Science AI Track",
+    "Business-Analytics-Track": "Bachelor of Business Administration Business Analytics Track",
 }
 
 
@@ -648,7 +693,22 @@ def get_semester_plan_for_text(text):
     # another's, the less specific one is dropped so the model gets only the
     # plan that was actually asked about.
     words = {s: {w for w in _program_label(s).lower().split() if w not in _SEMESTER_PLAN_STOPWORDS} for s in matched}
-    return {s: v for s, v in matched.items() if not any(words[s] < words[o] for o in matched)}
+    matched = {s: v for s, v in matched.items() if not any(words[s] < words[o] for o in matched)}
+
+    # A track named only by its keyword ("the Business Analytics track",
+    # "the cyber security track") doesn't contain every word of its full
+    # label, so the all-words rule above missed it - "What courses are in Year
+    # 3 First Semester of the Business Analytics track?" got no plan at all.
+    # The reranking keywords identify it; a specific (promote) match also
+    # replaces the general programme's plan in the same family.
+    detected = _detect_program_prefix(text)
+    if detected and detected[2]:
+        prefixes, family, _ = detected
+        named = {s: v for s, v in plans.items() if s.startswith(prefixes)}
+        if named:
+            matched = {s: v for s, v in matched.items() if not s.startswith(family)}
+            matched.update(named)
+    return matched
 
 
 def exact_code_matches(question, chunks=None):
@@ -802,6 +862,10 @@ _LAW_FAMILY_PREFIXES = ("LLB-Hons-Law", "Bachelor-in-Law-AR")
 # Tested: a Graphic Design Year 4 question pulled an Interior Design course-
 # description chunk into its context.
 _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-Design")
+# Business Administration and its Business Analytics track share most of
+# their codes - including BA 344, which is Supply Chain Management in both
+# but ALSO the track plan's (mis)code for Database Systems.
+_BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
 #  promote). Checked in order, first match wins - so the LLB entry, whose
@@ -829,6 +893,14 @@ _PROGRAM_FAMILIES = [
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),
      "Bachelor-in-Law-AR", _LAW_FAMILY_PREFIXES, True),
+    # same shape as the CS family: the track is the specific match (promote),
+    # the general programme the generic one ("... Business Analytics Track of
+    # the Bachelor in Business Administration" also says "business
+    # administration")
+    (("business analytics", "analytics track"),
+     "Business-Analytics-Track", _BUSINESS_FAMILY_PREFIXES, True),
+    (("business administration",),
+     "Bachelor-of-Business-Administration", _BUSINESS_FAMILY_PREFIXES, False),
     (("interior design",),
      "Bachelor-of-Interior-Design", _DESIGN_FAMILY_PREFIXES, True),
     (("graphic design",),
