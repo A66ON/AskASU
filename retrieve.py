@@ -518,41 +518,65 @@ def keyword_guaranteed_matches(question, chunks=None):
 # explicitly so the rewritten question carries that signal, but an LLM rewrite
 # can still drop it - so this is re-checked and enforced deterministically here
 # rather than trusted to prompt-following alone.
+_CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science")
+# The Law family: an English-taught LLB (Hons) Law and an Arabic-taught
+# Bachelor in Law, with different entry requirements, courses and fees. Tested
+# example: "what are the admission requirements for the Bachelor in Law" put
+# the LLB brochure at ranks 3-4 and the Bachelor in Law's own entry-requirements
+# page at rank 12 - so the bot confidently gave the LLB's 60% + IELTS 4.5
+# instead of the Bachelor in Law's 70% (interview for 60-70%).
+_LAW_FAMILY_PREFIXES = ("LLB-Hons-Law", "Bachelor-in-Law-AR")
+
+# (keywords, source prefix of the named program, prefixes of its whole family,
+#  promote). Checked in order, first match wins - so the LLB entry, whose
+# keywords are the more specific ones, has to come before the Bachelor in Law,
+# since the LLB's formal name "Bachelor of Laws" contains "bachelor of law".
+# `promote` additionally moves the named program's own chunks to the front.
+# The CS family doesn't use it (its behaviour is unchanged from before the Law
+# programmes were added); the Law family needs it, because demoting the LLB
+# alone only lifted the right page from rank 12 to ~10, still outside top_k.
 _PROGRAM_FAMILIES = [
     (("bachelor of computer science", "bachelor computer science", "bachelor in computer science"),
-     "Bachelor-Computer-Science"),
+     "Bachelor-Computer-Science", _CS_FAMILY_PREFIXES, False),
     (("master of computer science", "master computer science", "master in computer science"),
-     "Master-Computer-Science"),
+     "Master-Computer-Science", _CS_FAMILY_PREFIXES, False),
+    (("llb", "hons"),
+     "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
+    (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),
+     "Bachelor-in-Law-AR", _LAW_FAMILY_PREFIXES, True),
 ]
-# every prefix that belongs to an ambiguous "Computer Science" family - used to
-# demote the non-matching one once a specific degree level is named
-_CS_FAMILY_PREFIXES = tuple(prefix for _, prefix in _PROGRAM_FAMILIES)
 
 
 def _detect_program_prefix(text):
-    """Return the source-filename prefix for the specific degree level named in
-    `text` (e.g. "Bachelor-Computer-Science"), or None if no program in an
+    """Return (prefix, family_prefixes, promote) for the specific program named
+    in `text` (e.g. "Bachelor-Computer-Science"), or None if no program in an
     ambiguous family is named specifically enough to disambiguate."""
     lowered = text.lower()
-    for keywords, prefix in _PROGRAM_FAMILIES:
+    for keywords, prefix, family, promote in _PROGRAM_FAMILIES:
         if any(kw in lowered for kw in keywords):
-            return prefix
+            return prefix, family, promote
     return None
 
 
-def _rerank_by_program(chunks, detected_prefix):
+def _rerank_by_program(chunks, detected):
     """Push chunks from the OTHER program in the same ambiguous-name family to
-    the back of the list, instead of leaving degree-level disambiguation to
-    embedding similarity alone. Chunks from unrelated sources (the Handbook,
-    other programs) are left exactly where they were."""
-    if not detected_prefix:
+    the back of the list, instead of leaving program disambiguation to
+    embedding similarity alone (and, for families marked `promote`, pull the
+    named program's own chunks to the front). Everything else keeps its
+    original score order."""
+    if not detected:
         return chunks
-    preferred, demoted = [], []
+    prefix, family, promote = detected
+    own, preferred, demoted = [], [], []
     for chunk in chunks:
         source = chunk["source"]
-        belongs_to_other_family_member = source.startswith(_CS_FAMILY_PREFIXES) and not source.startswith(detected_prefix)
-        (demoted if belongs_to_other_family_member else preferred).append(chunk)
-    return preferred + demoted
+        if source.startswith(prefix):
+            (own if promote else preferred).append(chunk)
+        elif source.startswith(family):
+            demoted.append(chunk)
+        else:
+            preferred.append(chunk)
+    return own + preferred + demoted
 
 
 def semantic_matches(question, top_k=5):

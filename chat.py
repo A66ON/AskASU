@@ -10,6 +10,7 @@ Setup:
 
 import sys
 import os
+import re
 from dotenv import load_dotenv
 from groq import Groq
 from retrieve import (
@@ -200,6 +201,14 @@ includes numbered/ordered lists ("1. ... 2. ... 3. ...") - even for a step-by-st
 procedure like registering for courses, write the steps as flowing sentences ("first ... \
 then ... after that ...") rather than a numbered list. Plain sentences only, in paragraphs.
 - Be concise and direct.
+- Reply in the same language the student's question is written in: an Arabic \
+question gets an Arabic answer, an English question an English one - even though the \
+context below is in English. Keep course codes exactly as they appear (e.g. NLAW 221), \
+and for course titles give the English title from the context, since there's no \
+official Arabic title here to quote - e.g. "NLAW 221 (Principles of Commercial Law)". \
+In Arabic answers, write BD as "دينار بحريني" and refer to the university as "ASU" \
+or "جامعة العلوم التطبيقية" - don't transliterate either. The plain-prose rule above \
+(no bullet points, no numbered lists, no bold) applies to Arabic answers too.
 - A course is never its own prerequisite. The source tables are OCR-scanned and \
 sometimes misaligned, so if a course's prerequisite column appears to name that same \
 course, treat it as a formatting artifact, not a real prerequisite - say it has no \
@@ -244,10 +253,34 @@ is. Always spell out the full program name - "Bachelor of Computer Science" or \
 established, even if the user only ever said "CS" or "computer science". The same \
 goes for any other program with a degree-level-ambiguous short name.
 
+Likewise, ASU has two different law degrees: the "Bachelor in Law" (taught in \
+Arabic, course codes like LAW 111 / NLAW 221) and the "LLB (Hons) Law" (taught in \
+English, module codes like ASU_4_LOC). Never write just "Law" or "law degree" as the \
+topic once the conversation has established which one; use "Bachelor in Law" or \
+"LLB (Hons) Law" exactly. Only use "LLB (Hons) Law" if the student said LLB, \
+Hons/Honours, or the English-taught programme - otherwise "بكالوريوس القانون" or \
+"bachelor in/of law" means the "Bachelor in Law".
+
+Always write both the TOPIC and the QUESTION in English, even when the student \
+wrote in Arabic or another language - translate faithfully, without adding or \
+dropping anything. The rewritten question is only used to search ASU's documents, \
+which are in English (the student still gets their answer in their own language). \
+Copy course codes exactly as written (e.g. "NLAW 221"), and use the English \
+programme name - e.g. "بكالوريوس القانون" is "Bachelor in Law", "القانون الدستوري" \
+is "Constitutional Law".
+
 Respond in exactly this format, nothing else - no extra commentary, no markdown:
-TOPIC: <the program/course now being discussed, a few words>
-QUESTION: <the rewritten standalone question>
+TOPIC: <the program/course now being discussed, a few words, in English>
+QUESTION: <the rewritten standalone question, in English>
 """
+
+# Any character in the main Arabic Unicode blocks. Used to decide whether a
+# first-turn question needs translating before retrieval (see
+# condense_question): the embedding model, all-MiniLM-L6-v2, is English-only,
+# and testing showed Arabic queries get near-meaningless vectors - every Arabic
+# question tried returned the same irrelevant chunk at ~0.43 similarity, while
+# the same questions in English found the right material at 0.55-0.77.
+ARABIC_CHARS = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
 
 
 def _complete(client, messages, reasoning_effort=None, **kwargs):
@@ -290,8 +323,13 @@ def condense_question(history, question, client, current_topic=""):
     original mention has scrolled out. Passing `current_topic` back in on
     every call (persisted by the caller, not re-derived from a window) means
     the subject survives no matter how long the conversation runs.
+
+    The rewritten question is always in English, because the embedding model
+    is English-only (see ARABIC_CHARS). A first-turn English question has
+    nothing to resolve or translate, so it skips the LLM call as before; a
+    first-turn Arabic question still goes through it, purely to translate.
     """
-    if not history:
+    if not history and not ARABIC_CHARS.search(question):
         return question, current_topic
 
     recent_text = "\n".join(f"{m['role']}: {m['content']}" for m in history[-6:])
