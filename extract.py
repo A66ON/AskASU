@@ -1,6 +1,9 @@
 import os
+import re
+import sys
 import json
 import pdfplumber
+from PIL import ImageOps
 import subprocess
 import tempfile
 
@@ -10,10 +13,37 @@ OUTPUT_DIR = "data/extracted"
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
+# Study-plan tables that are built from hundreds of tiny embedded images (one
+# per word or cell - e.g. 314 images on one page of the Accounting study plan)
+# instead of real text. Whole-page OCR drops entire rows of these tables
+# (tested: it lost 3 of 5 rows in Accounting's Year 1 First Semester and most
+# of Year 4) or reads them column by column (the Bachelor in Law plan, which
+# separated every course from its prerequisite). Reading each cell on its own
+# and rebuilding the rows by position recovers all of them. Maps filename ->
+# set of 1-based page numbers, or None for every page.
+CELL_OCR_PAGES = {
+    "Bachelor-of-Accounting-3-5.pdf": None,
+    "Bachelor-in-Law-AR-3-4.pdf": None,
+    "LLB-Hons-Law-.pdf": {3},
+}
+# Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
+# ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
+# codes ("LAWO21") and the LLB's level column, so 300 it is - with single-line
+# cells read in single-line mode, which gets the numerals right at 300 too.
+CELL_OCR_RESOLUTION = 300
+DASH_MAX_WIDTH = 13 # points: an image this narrow is a dash, not a word (see ocr_page_by_cells)
+ROW_TOLERANCE = 5   # points: images outside a table whose vertical centres are this close are on the same line
+
 def extract_pdf(filepath):
     pages_data = []
+    cell_pages = CELL_OCR_PAGES.get(os.path.basename(filepath), False)
     with pdfplumber.open(filepath) as pdf:
         for i, page in enumerate(pdf.pages):
+            if cell_pages is None or (cell_pages and i + 1 in cell_pages):
+                text = ocr_page_by_cells(page)
+                if text:
+                    pages_data.append({"page": i + 1, "text": text})
+                continue
             text = page.extract_text()
             if not text or len(text.strip()) < 50:
                 ocr_text = ocr_page(page)
@@ -37,8 +67,122 @@ def ocr_page(page):
         with open(out_base + ".txt", "r", encoding="utf-8") as f:
             return f.read()
 
+def _ocr_image(image, psm):
+    """OCR one cropped image. --psm 6 reads a block that may wrap over several
+    lines (a table cell); --psm 7 reads exactly one line."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        img_path = os.path.join(tmpdir, "cell.png")
+        image.save(img_path)
+        result = subprocess.run([TESSERACT_PATH, img_path, "stdout", "--psm", str(psm)], capture_output=True, check=True)
+        return result.stdout.decode("utf-8", "replace").strip()
+
+# Small, specific fixes for OCR misreads seen in these tables. Each one was
+# observed in the actual output, not guessed.
+_CELL_FIXES = [
+    (re.compile(r"^(?:-{2,}|[—–])$"), "-"),               # "---" / "—" (no prerequisite) -> "-", the form retrieve.py's row parser expects
+    (re.compile(r"\b([A-Z]{3})O(\d{3})\b"), r"\1\2"),      # "LAWO021" -> "LAW021"
+    (re.compile(r"\$0C(\d{3})\b"), r"SOC\1"),              # "$0C101" -> "SOC101"
+    (re.compile(r"\b(?:Il|ll|lI)\b"), "II"),               # "Accounting Il" -> "Accounting II"
+    (re.compile(r"^(\d+)\.$"), r"\1"),                     # "3." -> "3"
+    (re.compile(r"(\w) ?\|$"), r"\1 I"),                   # "Principles of Accounting |" -> "... I" (the Roman numeral, not a border)
+    (re.compile(r"^\|$"), ""),                             # a cell that is nothing but a border line
+]
+
+def _clean_cell(text):
+    for pattern, repl in _CELL_FIXES:
+        text = pattern.sub(repl, text).strip()
+    return text
+
+def _overlaps(im, box):
+    x0, top, x1, bottom = box
+    return im["x0"] < x1 and im["x1"] > x0 and im["top"] < bottom and im["bottom"] > top
+
+def ocr_page_by_cells(page):
+    """OCR a table page built from many small embedded images, one table cell
+    at a time.
+
+    pdfplumber detects the table's own grid (its ruling lines are real vector
+    lines even though the text is images), so each cell's exact box is known.
+    Each cell is OCR'd on its own as a block, so a title or prerequisite that
+    wraps onto a second line stays in its own row instead of becoming a
+    separate line that breaks the row apart - which mattered: before this,
+    ACC371's wrapped "ENG102+ACC102+CS104" prerequisite left its row looking
+    like it had none, and retrieve.py recorded that as a confirmed "no
+    prerequisite". Rows are written as space-separated cells, the same layout
+    as the existing study-plan tables, so retrieve.py's row parsers read them.
+    Images outside every table (page headings, section titles) are grouped
+    into lines by position and read the same way."""
+    rendered = page.to_image(resolution=CELL_OCR_RESOLUTION).original
+    scale = CELL_OCR_RESOLUTION / 72
+
+    def read(box, psm, images=()):
+        x0, top, x1, bottom = box
+        crop = rendered.crop((max(0, x0 * scale + 2), max(0, top * scale + 2), x1 * scale - 2, bottom * scale - 2))
+        attempts = [crop, ImageOps.invert(ImageOps.grayscale(crop))]  # 2nd: white-on-blue header cells
+        for image in attempts:
+            lines = [_clean_cell(line) for line in _ocr_image(image, psm).splitlines()]
+            text = _clean_cell(" ".join(line for line in lines if line))
+            if text:
+                return text
+        # Tesseract reads nothing from a lone "-"/"---" (no prerequisite, no
+        # course code for an elective slot). In these tables those dashes are
+        # the only marks drawn as such narrow images (6-12 pt wide, vs 15+ pt
+        # for any real word), so an unreadable cell holding only those is a dash.
+        if images and all(im["width"] <= DASH_MAX_WIDTH for im in images):
+            return "-"
+        return ""
+
+    items = []  # (top, text) - sorted by position at the end
+    tables = page.find_tables()
+    for table in tables:
+        for row in table.rows:
+            cells = []
+            for box in row.cells:
+                cell_images = [im for im in page.images if _overlaps(im, box)] if box else []
+                if not cell_images:
+                    continue  # spanned-over or empty cell: nothing to read
+                text = read(box, 6, cell_images)
+                # Block mode reliably reads a trailing "II" as just "I"
+                # ("Intermediate Accounting II" -> "...I"); single-line mode
+                # reads it correctly but garbles plenty of other cells (tested:
+                # "University Elective (2)" -> "-", "Administrative Law 2" ->
+                # "'Administrativelaw2 0"). So a cell ending in " I" is re-read
+                # in single-line mode, and that result is used ONLY if it's the
+                # same text ending in " II" instead.
+                if text.endswith(" I"):
+                    retry = read(box, 7, cell_images)
+                    if retry == text + "I":
+                        text = retry
+                if text:
+                    cells.append(text)
+            if cells:
+                items.append((row.bbox[1], " ".join(cells)))
+
+    # Everything not inside a table: group by row, merge neighbouring words.
+    outside = [im for im in page.images if not any(_overlaps(im, t.bbox) for t in tables)]
+    rows = []
+    for im in sorted(outside, key=lambda i: (i["top"], i["x0"])):
+        mid = (im["top"] + im["bottom"]) / 2
+        if rows and abs(rows[-1]["mid"] - mid) < ROW_TOLERANCE:
+            rows[-1]["images"].append(im)
+        else:
+            rows.append({"mid": mid, "images": [im]})
+    for row in rows:
+        ims = row["images"]
+        box = (min(i["x0"] for i in ims) - 2, min(i["top"] for i in ims) - 2, max(i["x1"] for i in ims) + 2, max(i["bottom"] for i in ims) + 2)
+        text = read(box, 7)
+        if text:
+            items.append((box[1], text))
+
+    items.sort(key=lambda item: item[0])
+    return "\n".join(text for _, text in items)
+
 def main():
-    pdf_files = [f for f in os.listdir(PDF_DIR) if f.endswith(".pdf")]
+    # Optional filenames on the command line extract just those PDFs, e.g.
+    #   python extract.py Bachelor-of-Accounting-3-5.pdf
+    # so adding a new document doesn't re-extract (and risk changing) the
+    # existing ones.
+    pdf_files = sys.argv[1:] or [f for f in os.listdir(PDF_DIR) if f.endswith(".pdf")]
     print(f"Found {len(pdf_files)} PDF files")
 
     for filename in pdf_files:

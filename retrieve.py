@@ -48,6 +48,12 @@ PREREQ_ROW_PATTERN = re.compile(
     r"(?:([A-Z]{2,4}[ \t]?\d{3})|-)?[ \t]*(\d+)[ \t]+(\d+)[ \t]+(\d+)[ \t]*$"
 )
 
+# Inside PREREQ_ROW_PATTERN's title group, any of these means the row's
+# prerequisite column held more than the pattern can capture: a "+" joining
+# several codes, a course code (the title itself never contains one), or a
+# credit-hours requirement like "90 Credit Hours" / "30 Hrs".
+_AMBIGUOUS_PREREQ_IN_TITLE = re.compile(r"\+|\b[A-Z]{2,4}[ \t]?\d{3}\b|\bCredit[ \t]+Hours?\b|\bHrs\b", re.I)
+
 # Matches an explicit "(Prerequisite: CODE)" / "(Prerequisite: CODE & CODE)"
 # annotation at the end of a course-description paragraph - a second,
 # independent source for prerequisites, found in the "Course Description"
@@ -175,6 +181,22 @@ def build_code_glossary():
             if _is_sane_title(title) and code not in glossary:
                 glossary[code] = title
 
+    # Last resort: the title column of an intact study-plan row. Some courses
+    # have no "CODE - Title" description anywhere in the corpus - 12 in the
+    # Accounting programme alone (ACC 221, ACC 202, BA 211, BA 303, ...) - and
+    # without a title here the model was observed inventing one, e.g. calling
+    # ACC 221 (Cost Accounting) "Managerial Accounting" in an Arabic answer,
+    # and giving BA 303 the title of the row above it. Lowest priority: it
+    # never overrides a title found by the two patterns above.
+    for chunk in load_all_chunks():
+        for m in PREREQ_ROW_PATTERN.finditer(chunk["text"]):
+            code = _normalize_code(m.group(1))
+            title = _clean_title(m.group(2))
+            if code in glossary or _AMBIGUOUS_PREREQ_IN_TITLE.search(title):
+                continue
+            if _is_sane_title(title):
+                glossary[code] = title
+
     _glossary_cache = glossary
     return glossary
 
@@ -202,6 +224,15 @@ def _prereqs_from_tables():
         for m in PREREQ_ROW_PATTERN.finditer(chunk["text"]):
             code = _normalize_code(m.group(1))
             prereq = _normalize_code(m.group(3)) if m.group(3) else ""
+            if _AMBIGUOUS_PREREQ_IN_TITLE.search(m.group(2)):
+                # The "title" group swallowed part of a prerequisite this
+                # pattern can't represent - several codes ("ENG102+ACC102+
+                # CS104", where only the last would be captured) or a
+                # non-course rule ("90 Credit Hours", which would otherwise be
+                # recorded as a confirmed "no prerequisite"). Seen in the
+                # Accounting study plan. Skip the row: the description
+                # annotations or the raw table text cover these instead.
+                continue
             if code == prereq:
                 # a course can't be its own prerequisite - this means the row
                 # didn't actually line up the way the pattern assumed, so
@@ -276,6 +307,28 @@ def get_relevant_prereqs(question, chunks):
     return {code: prereq_map[code] for code in mentioned_codes if code in prereq_map}
 
 
+def _rejoin_chunks(chunks):
+    """Rebuild a document's text from its (page-sorted) chunks.
+
+    build_chunks.py cuts a paragraph longer than its chunk size at a SPACE,
+    with no overlap - and a study-plan page is often one long paragraph. So
+    when a chunk carries on from the previous one on the same page without
+    repeating its tail (i.e. it was one of those mid-paragraph cuts), the two
+    are rejoined with a space, the separator that was really there. Joining
+    with a newline instead once split the Accounting row "1 ACC231 Taxation
+    Accounting ..." into "1" and "ACC231 ...", so SEMESTER_ROW_CODE_PATTERN
+    (which needs the row number and code on one line) missed the course."""
+    if not chunks:
+        return ""
+    parts = [chunks[0]["text"]]
+    for prev, chunk in zip(chunks, chunks[1:]):
+        overlap_tail = prev["text"][-40:]
+        mid_paragraph_cut = chunk["page"] == prev["page"] and not chunk["text"].startswith(overlap_tail)
+        parts.append(" " if mid_paragraph_cut else "\n")
+        parts.append(chunk["text"])
+    return "".join(parts)
+
+
 def build_semester_plan():
     """Scan each source document once for "Year N — First/Second Semester (M
     Cr)" headers and, for each one, the course codes (and codeless elective
@@ -310,7 +363,7 @@ def build_semester_plan():
     plans = {}
     for source, source_chunks in by_source.items():
         source_chunks.sort(key=lambda c: c["page"])
-        text = "\n".join(c["text"] for c in source_chunks)
+        text = _rejoin_chunks(source_chunks)
         headers = list(SEMESTER_HEADER_PATTERN.finditer(text))
         if not headers:
             continue
