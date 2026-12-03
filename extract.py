@@ -30,6 +30,7 @@ CELL_OCR_PAGES = {
     "Bachelor-of-Political-Science-3-5.pdf": None,
     "BS-CS-cyber-security-track-Study-Plan.pdf": None,
     "BS-in-Computer-science-AI-track-Study-Plan.pdf": None,
+    "Bachelor-of-Business-Administration-3-5.pdf": None,
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
@@ -38,6 +39,31 @@ CELL_OCR_PAGES = {
 CELL_OCR_RESOLUTION = 300
 DASH_MAX_WIDTH = 13 # points: an image this narrow is a dash, not a word (see ocr_page_by_cells)
 ROW_TOLERANCE = 5   # points: images outside a table whose vertical centres are this close are on the same line
+
+# Errors in the SOURCE documents themselves (not OCR mistakes), corrected
+# after extraction so the rest of the pipeline sees the right course code.
+# filename -> [(wrong text, corrected text, why)]. Exact string replacement;
+# main() warns if a listed correction no longer matches anything (e.g. ASU
+# publishes a fixed PDF), so a stale entry can't fail silently.
+SOURCE_TEXT_CORRECTIONS = {
+    "Bachelor-of-Business-Administration-6-15.pdf": [
+        ("BABA465 - E-Business", "BA465 - E-Business",
+         "typo in the course-description heading; the study plan lists BA465 E-Business. "
+         "Uncorrected, the code parser read a course 'BABA 465', so BA 465's title and "
+         "prerequisite were filed under the wrong code"),
+    ],
+}
+
+def apply_source_corrections(filename, pages_data):
+    for wrong, right, why in SOURCE_TEXT_CORRECTIONS.get(filename, []):
+        hits = sum(page["text"].count(wrong) for page in pages_data)
+        if not hits:
+            print(f"  WARNING: correction no longer matches in {filename}: {wrong!r} ({why})")
+            continue
+        for page in pages_data:
+            page["text"] = page["text"].replace(wrong, right)
+        print(f"  corrected {hits}x {wrong!r} -> {right!r}")
+    return pages_data
 
 def extract_pdf(filepath):
     pages_data = []
@@ -193,7 +219,7 @@ def main():
     for filename in pdf_files:
         filepath = os.path.join(PDF_DIR, filename)
         print(f"Extracting: {filename}")
-        pages_data = extract_pdf(filepath)
+        pages_data = apply_source_corrections(filename, extract_pdf(filepath))
 
         output_filename = filename.replace(".pdf", ".json")
         output_path = os.path.join(OUTPUT_DIR, output_filename)
