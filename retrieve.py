@@ -586,14 +586,36 @@ def exact_code_matches(question, chunks=None):
     if not codes:
         return []
 
-    matches = []
-    for chunk in chunks:
-        text_upper = chunk["text"].upper()
+    # Ranked, not in file order: only the first few retrieved chunks reach the
+    # model, and a course can be DESCRIBED in one file but merely MENTIONED
+    # (as a prerequisite, a study-plan row) in many others. STA 101's only
+    # description is in the Political Science file, while MIS and Accounting
+    # files - earlier alphabetically - mention it six times, so in file order
+    # the description never made it into the context at all.
+    #   0 = the chunk holds the course's own description heading ("STA101 - ...")
+    #   1 = it holds a study-plan row for the course ("5 STA101 Principles ...")
+    #   2 = any other mention
+    ranked = []
+    for position, chunk in enumerate(chunks):
+        text = chunk["text"]
+        text_upper = text.upper()
+        best = None
         for code in codes:
-            if code in text_upper or code.replace(" ", "") in text_upper.replace(" ", ""):
-                matches.append(chunk)
-                break
-    return matches
+            if not (code in text_upper or code.replace(" ", "") in text_upper.replace(" ", "")):
+                continue
+            prefix, number = code.split(" ")
+            code_re = prefix + r"[ \t]?" + number + r"\b"
+            if re.search(r"(?m)^[ \t]*" + code_re + r"[ \t]*-", text):
+                rank = 0
+            elif re.search(r"(?m)^[ \t]*\d+[ \t]+" + code_re, text):
+                rank = 1
+            else:
+                rank = 2
+            best = rank if best is None else min(best, rank)
+        if best is not None:
+            ranked.append((best, position, chunk))
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    return [chunk for _, _, chunk in ranked]
 
 
 # A small set of {trigger keyword: must-include chunk phrase} pairs for policy

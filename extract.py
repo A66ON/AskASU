@@ -27,6 +27,7 @@ CELL_OCR_PAGES = {
     "LLB-Hons-Law-.pdf": {3},
     "Bachelor-of-Interior-Design-3-6.pdf": None,
     "Bachelor-of-Graphic-Design-3-6.pdf": None,
+    "Bachelor-of-Political-Science-3-5.pdf": None,
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
