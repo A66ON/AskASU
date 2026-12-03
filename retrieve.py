@@ -58,8 +58,9 @@ PREREQ_ROW_PATTERN = re.compile(
 # credit-hours requirement like "90 Credit Hours" / "30 Hrs".
 _AMBIGUOUS_PREREQ_IN_TITLE = re.compile(r"\+|\b[A-Z]{2,4}[ \t]?\d{3,4}\b|\bCredit[ \t]+Hours?\b|\bHrs\b|\bApproval\b", re.I)
 # A prerequisite that isn't (only) a course: a credit-hours threshold or a
-# department approval, e.g. "90 Hrs & IND 3113", "Dept. Approval".
-_NON_COURSE_REQUIREMENT = re.compile(r"\bHrs\b|\bHours?\b|\bApproval\b", re.I)
+# department approval, e.g. "90 Hrs & IND 3113", "90 Cr & GDE 335",
+# "Dept. Approval".
+_NON_COURSE_REQUIREMENT = re.compile(r"\bHrs\b|\bHours?\b|\bCr\b|\bApproval\b", re.I)
 
 # Matches an explicit "(Prerequisite: CODE)" / "(Prerequisite: CODE & CODE)"
 # annotation at the end of a course-description paragraph - a second,
@@ -166,6 +167,29 @@ def _is_sane_title(title):
     return 1 <= len(words) <= 8 and not title.islower()
 
 
+_document_texts_cache = None
+
+
+def _document_texts():
+    """[{"source", "text"}] - one entry per source document, its chunks
+    rejoined in order (see _rejoin_chunks). The title / prerequisite / semester
+    parsers read these instead of individual chunks, because a chunk boundary
+    can fall in the middle of what they need: a study-plan row ("1 IND 2097
+    3D Printing &" | "3D Scanning GDE 315 ...") or a course heading in one
+    chunk with its "(Prerequisite: ...)" line in the next. Retrieval itself
+    still works on chunks."""
+    global _document_texts_cache
+    if _document_texts_cache is None:
+        by_source = {}
+        for chunk in load_all_chunks():
+            by_source.setdefault(chunk["source"], []).append(chunk)
+        _document_texts_cache = []
+        for source, source_chunks in by_source.items():
+            source_chunks.sort(key=lambda c: c["page"])  # stable: keeps chunk order within a page
+            _document_texts_cache.append({"source": source, "text": _rejoin_chunks(source_chunks)})
+    return _document_texts_cache
+
+
 def build_code_glossary():
     """Scan every chunk once for 'CODE - Title' style course headings and
     table rows, building a {code: title} lookup. Used to resolve a course
@@ -176,7 +200,7 @@ def build_code_glossary():
         return _glossary_cache
 
     glossary = {}
-    for chunk in load_all_chunks():
+    for chunk in _document_texts():
         text = chunk["text"]
         for m in TITLE_PATTERN.finditer(text):
             code = f"{m.group(1)} {m.group(2)}"
@@ -199,7 +223,7 @@ def build_code_glossary():
     # ACC 221 (Cost Accounting) "Managerial Accounting" in an Arabic answer,
     # and giving BA 303 the title of the row above it. Lowest priority: it
     # never overrides a title found by the two patterns above.
-    for chunk in load_all_chunks():
+    for chunk in _document_texts():
         for m in PREREQ_ROW_PATTERN.finditer(chunk["text"]):
             code = _normalize_code(m.group(1))
             title = _clean_title(m.group(2))
@@ -230,8 +254,9 @@ def _prereqs_from_tables():
     unknown. A garbled/misaligned row (like Database Systems' cut-off row in
     the Year 2 table) just won't match, rather than risk extracting a wrong
     prerequisite from it."""
-    prereqs = {}
-    for chunk in load_all_chunks():
+    prereqs = {}  # {(code, programme label): prereq}
+    for chunk in _document_texts():
+        programme = _program_label(chunk["source"])
         for m in PREREQ_ROW_PATTERN.finditer(chunk["text"]):
             code = _normalize_code(m.group(1))
             prereq = _normalize_code(m.group(3)) if m.group(3) else ""
@@ -249,8 +274,8 @@ def _prereqs_from_tables():
                 # didn't actually line up the way the pattern assumed, so
                 # skip it rather than record something we know is wrong
                 continue
-            if code not in prereqs:
-                prereqs[code] = prereq
+            if (code, programme) not in prereqs:
+                prereqs[(code, programme)] = prereq
     return prereqs
 
 
@@ -261,9 +286,10 @@ def _prereqs_from_descriptions():
     Database Systems (CSC 221) and everything else whose study-plan table row
     didn't survive OCR intact - it's plain-prose text labeled "Prerequisite:"
     rather than a table column, so there's nothing to misalign."""
-    prereqs = {}
-    for chunk in load_all_chunks():
+    prereqs = {}  # {(code, programme label): prereq}
+    for chunk in _document_texts():
         text = chunk["text"]
+        programme = _program_label(chunk["source"])
         headings = list(TITLE_PATTERN.finditer(text))
         for i, h in enumerate(headings):
             start = h.end()
@@ -277,7 +303,8 @@ def _prereqs_from_descriptions():
                 for cm in CODE_PATTERN.finditer(ann.group(1))
             ]
             prereq_codes = [p for p in prereq_codes if p != code]
-            if code in prereqs:
+            key = (code, programme)
+            if key in prereqs:
                 continue
             if _NON_COURSE_REQUIREMENT.search(ann.group(1)):
                 # e.g. "90 Hrs & IND 3113" or "Dept. Approval": keeping only
@@ -287,9 +314,9 @@ def _prereqs_from_descriptions():
                 # pattern's group starts with the leftover "s:", hence the
                 # first substitution.)
                 stated = re.sub(r"^s?\s*:\s*-?\s*", "", ann.group(1))  # also a stray leading "-" ("- Dept Approval")
-                prereqs[code] = re.sub(r"\s+", " ", stated).strip()
+                prereqs[key] = re.sub(r"\s+", " ", stated).strip()
             elif prereq_codes:
-                prereqs[code] = " & ".join(prereq_codes)
+                prereqs[key] = " & ".join(prereq_codes)
     return prereqs
 
 
@@ -311,8 +338,28 @@ def build_prereq_map():
     if _prereq_cache is not None:
         return _prereq_cache
 
-    prereqs = _prereqs_from_tables()
-    prereqs.update(_prereqs_from_descriptions())
+    # Both sources are kept per (code, programme): the same code can belong
+    # to more than one programme with a DIFFERENT prerequisite in each -
+    # IND 4053 Design Collaboration needs IND 3114 in Interior Design but
+    # GDE 339 in Graphic Design. Keyed by code alone, one programme's answer
+    # silently overwrote the other's.
+    per_programme = _prereqs_from_tables()
+    per_programme.update(_prereqs_from_descriptions())
+
+    by_code = {}
+    for (code, programme), prereq in per_programme.items():
+        by_code.setdefault(code, {})[programme] = prereq
+
+    prereqs = {}
+    for code, values in by_code.items():
+        if len(set(values.values())) == 1:
+            prereqs[code] = next(iter(values.values()))
+        else:
+            # programmes disagree: give the model every version, labelled,
+            # so it answers for the programme actually being asked about
+            prereqs[code] = " / ".join(
+                f"{prereq or '(none)'} (in {programme})" for programme, prereq in sorted(values.items())
+            )
     _prereq_cache = prereqs
     return prereqs
 
@@ -356,25 +403,38 @@ def _clean_elective_title(title):
     return re.sub(r"(?:[ \t]+(?:-|\d+))+$", "", title.strip())
 
 
-def _rejoin_chunks(chunks):
-    """Rebuild a document's text from its (page-sorted) chunks.
+_CHUNK_OVERLAP = 150  # must match build_chunks.CHUNK_OVERLAP
 
-    build_chunks.py cuts a paragraph longer than its chunk size at a SPACE,
-    with no overlap - and a study-plan page is often one long paragraph. So
-    when a chunk carries on from the previous one on the same page without
-    repeating its tail (i.e. it was one of those mid-paragraph cuts), the two
-    are rejoined with a space, the separator that was really there. Joining
-    with a newline instead once split the Accounting row "1 ACC231 Taxation
-    Accounting ..." into "1" and "ACC231 ...", so SEMESTER_ROW_CODE_PATTERN
-    (which needs the row number and code on one line) missed the course."""
+
+def _rejoin_chunks(chunks):
+    """Rebuild a document's text from its (page-sorted) chunks, undoing the
+    two kinds of boundary build_chunks.py creates within a page:
+
+    - between paragraphs: the next chunk starts with the previous chunk's
+      last _CHUNK_OVERLAP characters, then a paragraph break. That repeated
+      tail is dropped, and the rest joined back on with the paragraph break.
+    - inside a paragraph too long for one chunk: a cut at a SPACE with no
+      overlap (a study-plan page is often one long paragraph). Rejoined with
+      that space - a newline there once split the Accounting row "1 ACC231
+      Taxation Accounting ..." into "1" / "ACC231 ...".
+
+    Different pages are joined with a newline. (An earlier version detected
+    the overlap wrongly - comparing against only the last 40 characters - so
+    it kept every repeated tail and glued it on with a space; parsers that
+    pair a course heading with the text after it then shifted by one.)"""
     if not chunks:
         return ""
     parts = [chunks[0]["text"]]
     for prev, chunk in zip(chunks, chunks[1:]):
-        overlap_tail = prev["text"][-40:]
-        mid_paragraph_cut = chunk["page"] == prev["page"] and not chunk["text"].startswith(overlap_tail)
-        parts.append(" " if mid_paragraph_cut else "\n")
-        parts.append(chunk["text"])
+        text = chunk["text"]
+        if chunk["page"] != prev["page"]:
+            parts.append("\n" + text)
+            continue
+        tail = prev["text"][-_CHUNK_OVERLAP:].lstrip()
+        if tail and text.startswith(tail):
+            parts.append("\n\n" + text[len(tail):].lstrip())
+        else:
+            parts.append(" " + text)
     return "".join(parts)
 
 
@@ -637,6 +697,12 @@ _CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science")
 # page at rank 12 - so the bot confidently gave the LLB's 60% + IELTS 4.5
 # instead of the Bachelor in Law's 70% (interview for 60-70%).
 _LAW_FAMILY_PREFIXES = ("LLB-Hons-Law", "Bachelor-in-Law-AR")
+# The design family: Interior Design and Graphic Design come from the same
+# college, with near-identical brochure wording (identical entry
+# requirements) and even shared courses (IND 4053, IND 2097, ADE 1091/1110).
+# Tested: a Graphic Design Year 4 question pulled an Interior Design course-
+# description chunk into its context.
+_DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-Design")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
 #  promote). Checked in order, first match wins - so the LLB entry, whose
@@ -655,6 +721,10 @@ _PROGRAM_FAMILIES = [
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),
      "Bachelor-in-Law-AR", _LAW_FAMILY_PREFIXES, True),
+    (("interior design",),
+     "Bachelor-of-Interior-Design", _DESIGN_FAMILY_PREFIXES, True),
+    (("graphic design",),
+     "Bachelor-of-Graphic-Design", _DESIGN_FAMILY_PREFIXES, True),
 ]
 
 
