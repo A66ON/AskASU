@@ -71,11 +71,17 @@ _NON_COURSE_REQUIREMENT = re.compile(r"\bHrs\b|\bHours?\b|\bCr\b|\bApproval\b", 
 # plenty of courses (e.g. CSC 221) whose study-plan table row got cut off or
 # garbled. Paired with the nearest preceding course heading in the same chunk
 # by build_prereq_map(), same as TITLE_PATTERN is for build_code_glossary().
-PREREQ_ANNOTATION_PATTERN = re.compile(r"\(Prerequisite:?\s*([^)]+)\)", re.I)
+# One level of nested brackets is allowed inside: the Cyber Security track
+# writes "(Prerequisite: (90 Credit Hours) & Scientific Research Methods
+# (CSC342))", which a plain [^)]+ cut off at "(90 Credit Hours".
+PREREQ_ANNOTATION_PATTERN = re.compile(r"\(Prerequisite:?\s*((?:[^()]|\([^()]*\))+)\)", re.I)
 
 # Matches a study-plan semester header like "Year 1 — First Semester (15 Cr)".
 SEMESTER_HEADER_PATTERN = re.compile(
-    r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—\-]+[ \t]*(First|Second)[ \t]+Semester[ \t]*\([ \t]*(\d+)[ \t]*Cr\)"
+    # "Year 1 — First Semester (15 Cr)"; the Cyber Security track writes
+    # "(18 credit hours)" and has a "Year 3 — Summer (3 credit hours)" term
+    r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—\-]+[ \t]*(First|Second|Summer)(?:[ \t]+Semester)?[ \t]*"
+    r"\([ \t]*(\d+)[ \t]*(?:Cr|[Cc]redit[ \t]+[Hh]ours?)\)"
 )
 # The row's OWN course code - just the first code right after the leading row
 # number, before the title/prerequisite/credit columns. Deliberately looser
@@ -97,8 +103,9 @@ SEMESTER_ELECTIVE_PATTERN = re.compile(
 _SEMESTER_SEGMENT_MAX_CHARS = 420
 # A line that starts a different table after a study plan's semesters, e.g.
 # "University Elective Courses", "Programme Elective Courses (15 Cr)",
-# "Group 1 (3 Cr)".
-_NEXT_TABLE_TITLE = re.compile(r"(?mi)^[ \t]*(?:[A-Za-z ]*Elective Courses\b|Group[ \t]+\d)")
+# "Group 1 (3 Cr)", "University Compulsory Courses (21 Credit Hours)" (follows
+# the Cyber Security plan).
+_NEXT_TABLE_TITLE = re.compile(r"(?mi)^[ \t]*(?:[A-Za-z ]*(?:Elective|Compulsory) Courses\b|Group[ \t]+\d)")
 
 _all_chunks_cache = None
 _model_cache = None
@@ -152,7 +159,9 @@ def get_vector_store():
 
 
 def _clean_title(title):
-    title = title.strip().rstrip(".").strip()
+    # trailing "." or " -" (the Cyber Security track's headings continue on
+    # one line: "CSC101 - Mathematics 1 - (Prerequisite: None)")
+    title = title.strip().rstrip(".-").strip()
     # common OCR confusions for Roman numeral I/II at the end of a title
     # (e.g. "Object Oriented Programming |" -> "... I", "... Il" -> "... II")
     if title.endswith(" |"):
@@ -320,6 +329,13 @@ def _prereqs_from_descriptions():
     return prereqs
 
 
+def _tidy_prereq(text):
+    """'CSC321&90 credit hours' -> 'CSC 321 & 90 credit hours' (display only)."""
+    text = re.sub(r"\b([A-Z]{2,4})[ \t]?(\d{3,4})\b", r"\1 \2", text)
+    text = re.sub(r"[ \t]*([&+])[ \t]*", r" \1 ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def build_prereq_map():
     """Combine both deterministic prerequisite sources into one {code:
     prereq_or_""} lookup. Built this way instead of leaving prerequisite
@@ -357,8 +373,12 @@ def build_prereq_map():
         else:
             # programmes disagree: give the model every version, labelled,
             # so it answers for the programme actually being asked about
-            prereqs[code] = " / ".join(
-                f"{prereq or '(none)'} (in {programme})" for programme, prereq in sorted(values.items())
+            # Formatted to be hard to skim past: a bare "A (in X) / B (in Y)"
+            # was answered with just one version ~2 runs in 3 when the
+            # question named no programme (CSC 441, where most retrieved text
+            # came from one of the two programmes).
+            prereqs[code] = "DIFFERS BY PROGRAMME - " + "; ".join(
+                f"in {programme}: {_tidy_prereq(prereq) or 'none'}" for programme, prereq in sorted(values.items())
             )
     _prereq_cache = prereqs
     return prereqs
@@ -539,9 +559,23 @@ def _program_label(source):
     stripping the page-range/part suffix that varies between files of the
     same program (e.g. "Bachelor-Computer-Science-3-6.pdf" and
     "...-7-20.pdf" are both "Bachelor Computer Science")."""
+    for prefix, label in _PROGRAM_LABEL_OVERRIDES.items():
+        if source.startswith(prefix):
+            return label
     base = re.sub(r"\.pdf$", "", source, flags=re.I)
     base = re.sub(r"[-]?\d+(?:-\d+)?$", "", base)
     return base.replace("-", " ").replace("_", " ").strip()
+
+
+# Files that don't follow the "<Programme>-<pages>.pdf" naming, so the
+# generic rule above can't find the programme name. The Cyber Security
+# track's files end in -Brochure / -Study-Plan / -Description, which would
+# otherwise make them look like three different programmes (and their
+# prerequisites "disagree" with each other). Every word of a label must
+# appear in the question for its semester plan to be attached.
+_PROGRAM_LABEL_OVERRIDES = {
+    "BS-CS-cyber-security-track": "Bachelor of Computer Science Cyber Security",
+}
 
 
 _SEMESTER_PLAN_STOPWORDS = {"in", "of", "the", "and"}
@@ -574,7 +608,13 @@ def get_semester_plan_for_text(text):
         label_words = [w for w in _program_label(source).lower().split() if w not in _SEMESTER_PLAN_STOPWORDS]
         if label_words and all(w in lowered for w in label_words):
             matched[source] = semesters
-    return matched
+    # A question about the "Bachelor of Computer Science Cyber Security" track
+    # also contains every word of the general "Bachelor Computer Science"
+    # label; when one matched programme's name is a strict subset of
+    # another's, the less specific one is dropped so the model gets only the
+    # plan that was actually asked about.
+    words = {s: {w for w in _program_label(s).lower().split() if w not in _SEMESTER_PLAN_STOPWORDS} for s in matched}
+    return {s: v for s, v in matched.items() if not any(words[s] < words[o] for o in matched)}
 
 
 def exact_code_matches(question, chunks=None):
@@ -711,7 +751,9 @@ def keyword_guaranteed_matches(question, chunks=None):
 # explicitly so the rewritten question carries that signal, but an LLM rewrite
 # can still drop it - so this is re-checked and enforced deterministically here
 # rather than trusted to prompt-following alone.
-_CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science")
+# The Cyber Security track reuses the general programme's CSC codes, sometimes
+# with a different prerequisite (CSC 221 needs CSC 112 there, CSC 212 here).
+_CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science", "BS-CS-cyber-security-track")
 # The Law family: an English-taught LLB (Hons) Law and an Arabic-taught
 # Bachelor in Law, with different entry requirements, courses and fees. Tested
 # example: "what are the admission requirements for the Bachelor in Law" put
@@ -735,6 +777,10 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # programmes were added); the Law family needs it, because demoting the LLB
 # alone only lifted the right page from rank 12 to ~10, still outside top_k.
 _PROGRAM_FAMILIES = [
+    # must come before the general Bachelor entry: a cyber-track question
+    # usually also says "bachelor in computer science"
+    (("cyber security", "cybersecurity", "cyber-security"),
+     "BS-CS-cyber-security-track", _CS_FAMILY_PREFIXES, True),
     (("bachelor of computer science", "bachelor computer science", "bachelor in computer science"),
      "Bachelor-Computer-Science", _CS_FAMILY_PREFIXES, False),
     (("master of computer science", "master computer science", "master in computer science"),

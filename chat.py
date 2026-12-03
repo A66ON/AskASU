@@ -14,6 +14,7 @@ import re
 from dotenv import load_dotenv
 from groq import Groq
 from retrieve import (
+    CODE_PATTERN,
     retrieve,
     get_relevant_glossary,
     get_relevant_prereqs,
@@ -227,6 +228,11 @@ exactly and do not re-derive the answer from the raw study-plan table text, even
 the table looks like it says something else - the raw OCR text is what the reference \
 list was built from precisely because it's easy to misread. Only fall back to reading \
 the raw table yourself for a code that reference list doesn't cover.
+- Some course codes belong to more than one programme with a different prerequisite \
+in each; the prerequisite reference then lists every version labelled "(in <programme>)". \
+If the student named a programme, answer with that programme's version only. If they \
+didn't, give each version with its programme name - never silently pick one, since the \
+student may be in either.
 """
 
 
@@ -259,6 +265,12 @@ is. Always spell out the full program name - "Bachelor of Computer Science" or \
 "Master of Computer Science" - using whichever one the earlier turns actually \
 established, even if the user only ever said "CS" or "computer science". The same \
 goes for any other program with a degree-level-ambiguous short name.
+
+The Bachelor of Computer Science also has a Cyber Security track with its own \
+study plan. If the student mentioned cyber security, write the topic as \
+"Bachelor of Computer Science Cyber Security Track" and keep "Cyber Security" in \
+the rewritten question; otherwise "Bachelor of Computer Science" means the general \
+programme.
 
 Likewise, ASU has two different law degrees: the "Bachelor in Law" (taught in \
 Arabic, course codes like LAW 111 / NLAW 221) and the "LLB (Hons) Law" (taught in \
@@ -469,6 +481,23 @@ def ask(question, client, history=None, current_topic=""):
     }
     context = build_context(chunks, glossary, prereqs, semester_plans)
     user_message = f"Context:\n\n{context}\n\nQuestion: {question}"
+    # A course the question asks about whose prerequisite differs between
+    # programmes gets a reminder right after the question. Only having it in
+    # the prerequisite reference (mid-context) wasn't enough: asked "What is
+    # the prerequisite for CSC 441?", the model answered with one programme's
+    # version - or a blend - in 5 of 5 runs, because most of the retrieved
+    # text came from the other programme.
+    asked_codes = {f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(retrieval_question.upper())}
+    differing = {code: prereqs[code] for code in sorted(asked_codes) if prereqs.get(code, "").startswith("DIFFERS BY PROGRAMME")}
+    if differing:
+        lines = "\n".join(f"- {code}: {value[len('DIFFERS BY PROGRAMME - '):]}" for code, value in differing.items())
+        user_message += (
+            "\n\nNote: this course's prerequisite is different in different programmes:\n"
+            f"{lines}\n"
+            "If the student named one of these programmes (in this question or earlier in the "
+            "conversation), answer for that programme only. Otherwise give every programme's "
+            "version, each with its programme name - do not merge them or pick one."
+        )
 
     # include recent conversation turns so the model keeps track of what's
     # being discussed too, not just the retrieval step - sanitized to
