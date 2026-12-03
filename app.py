@@ -36,24 +36,22 @@ USER_AVATAR = ":material/person:"  # a plain person, not a graduation-cap emoji
 
 st.set_page_config(page_title="AskASU", page_icon=str(LOGO_PATH), layout="wide")
 
-# A deliberately quiet, near-black palette with a single warm accent - no
-# card/bubble backgrounds, no borders around messages, nothing competing for
-# attention with the text itself.
-BG = "#171717"
-TEXT = "#EDE9E3"
-MUTED = "#8C8882"
-BORDER = "rgba(255, 255, 255, 0.10)"
-FIELD_FILL = "rgba(255, 255, 255, 0.035)"
-ACCENT = "#E8832A"
+# A deliberately quiet look with a single warm accent - no card/bubble
+# backgrounds, no borders around messages, nothing competing for attention
+# with the text itself.
+#
+# The background, text and accent colours come from the active Streamlit
+# theme (.streamlit/config.toml defines a light and a dark palette), NOT from
+# this CSS: hard-coding a dark palette here left Light mode with Streamlit's
+# dark text on our dark background. The softer shades below are therefore
+# mixed from whatever the current text colour is, so they work in both modes.
+TEXT = "inherit"
+MUTED = "color-mix(in srgb, currentColor 58%, transparent)"
+BORDER = "color-mix(in srgb, currentColor 12%, transparent)"
+FIELD_FILL = "color-mix(in srgb, currentColor 5%, transparent)"
 
 CUSTOM_CSS = f"""
 <style>
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{
-    background: {BG} !important;
-}}
-html, body, [class*="css"] {{
-    color: {TEXT};
-}}
 
 [data-testid="stMainBlockContainer"] {{
     max-width: 760px;
@@ -210,9 +208,6 @@ div[data-testid="stButton"] button:hover {{
 [data-testid="stChatInputSubmitButton"] {{
     background: transparent !important;
     color: {MUTED} !important;
-}}
-[data-testid="stBottomBlockContainer"] {{
-    background: {BG} !important;
 }}
 
 .askasu-divider {{
