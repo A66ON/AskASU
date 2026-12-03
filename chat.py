@@ -266,10 +266,14 @@ is. Always spell out the full program name - "Bachelor of Computer Science" or \
 established, even if the user only ever said "CS" or "computer science". The same \
 goes for any other program with a degree-level-ambiguous short name.
 
-The Bachelor of Computer Science also has a Cyber Security track with its own \
-study plan. If the student mentioned cyber security, write the topic as \
-"Bachelor of Computer Science Cyber Security Track" and keep "Cyber Security" in \
-the rewritten question; otherwise "Bachelor of Computer Science" means the general \
+The Bachelor of Computer Science also has a Cyber Security track and an AI \
+(Artificial Intelligence) track, each with its own study plan. If the student is \
+asking about the cyber security track, write the topic as "Bachelor of Computer \
+Science Cyber Security Track"; if about the AI track, "Bachelor of Computer Science \
+AI Track" - and keep that track name in the rewritten question. If they compare the \
+two tracks, name both. Note that "Artificial Intelligence" on its own is also a \
+course (CSC 351) taught in both tracks - asking about that course is not the same as \
+asking about the AI track. Otherwise "Bachelor of Computer Science" means the general \
 programme.
 
 Likewise, ASU has two different law degrees: the "Bachelor in Law" (taught in \
@@ -466,7 +470,7 @@ def ask(question, client, history=None, current_topic=""):
         return "I couldn't find anything relevant in the documents to answer that.", [], updated_topic, debug
 
     glossary = get_relevant_glossary(retrieval_question, chunks[:MAX_CONTEXT_CHUNKS])
-    prereqs = get_relevant_prereqs(retrieval_question, chunks[:MAX_CONTEXT_CHUNKS])
+    prereqs = get_relevant_prereqs(retrieval_question, chunks[:MAX_CONTEXT_CHUNKS], programme_text=search_query)
     # Two independent ways to find a semester plan to attach: whichever source
     # the retrieved chunks happen to belong to, AND whichever program the
     # search text names outright. The second one is the reliable one - a

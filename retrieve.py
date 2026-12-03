@@ -366,34 +366,62 @@ def build_prereq_map():
     for (code, programme), prereq in per_programme.items():
         by_code.setdefault(code, {})[programme] = prereq
 
-    prereqs = {}
+    global _prereq_versions_cache
+    prereqs, versions = {}, {}
     for code, values in by_code.items():
         if len(set(values.values())) == 1:
             prereqs[code] = next(iter(values.values()))
         else:
             # programmes disagree: give the model every version, labelled,
             # so it answers for the programme actually being asked about
-            # Formatted to be hard to skim past: a bare "A (in X) / B (in Y)"
-            # was answered with just one version ~2 runs in 3 when the
-            # question named no programme (CSC 441, where most retrieved text
-            # came from one of the two programmes).
-            prereqs[code] = "DIFFERS BY PROGRAMME - " + "; ".join(
-                f"in {programme}: {_tidy_prereq(prereq) or 'none'}" for programme, prereq in sorted(values.items())
-            )
+            versions[code] = values
+            prereqs[code] = _format_differing(values)
     _prereq_cache = prereqs
+    _prereq_versions_cache = versions
     return prereqs
 
 
-def get_relevant_prereqs(question, chunks):
+_prereq_versions_cache = None  # {code: {programme label: prereq}} - only codes whose programmes disagree
+
+
+def _format_differing(values):
+    # Formatted to be hard to skim past: a bare "A (in X) / B (in Y)" was
+    # answered with just one version when the question named no programme
+    # (CSC 441, where most retrieved text came from one of the programmes).
+    return "DIFFERS BY PROGRAMME - " + "; ".join(
+        f"in {programme}: {_tidy_prereq(prereq) or 'none'}" for programme, prereq in sorted(values.items())
+    )
+
+
+def get_relevant_prereqs(question, chunks, programme_text=""):
     """Given the question and the retrieved chunks, find every course code
     mentioned anywhere in them and resolve its prerequisite deterministically,
-    where the table row was intact enough to parse with confidence."""
+    where the table row was intact enough to parse with confidence.
+
+    For a code whose prerequisite differs by programme, if `programme_text`
+    (the question plus the conversation topic) names programmes, only those
+    programmes' versions are kept - and if they agree, it's given as a plain
+    prerequisite. Otherwise an irrelevant disagreement leaks into the answer:
+    asked to compare CSC 351 in the AI and Cyber Security tracks (identical in
+    both), the model saw "CSC 215 ... DIFFERS BY PROGRAMME" (which only
+    differs in the GENERAL programme) and invented a difference for CSC 351."""
     prereq_map = build_prereq_map()
     mentioned_codes = set(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(question.upper()))
     for chunk in chunks:
         mentioned_codes.update(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(chunk["text"].upper()))
 
-    return {code: prereq_map[code] for code in mentioned_codes if code in prereq_map}
+    named = named_programme_labels(f"{programme_text} {question}")
+    result = {}
+    for code in mentioned_codes:
+        if code not in prereq_map:
+            continue
+        values = (_prereq_versions_cache or {}).get(code)
+        relevant = {label: v for label, v in values.items() if label in named} if values else None
+        if relevant:
+            result[code] = next(iter(relevant.values())) if len(set(relevant.values())) == 1 else _format_differing(relevant)
+        else:
+            result[code] = prereq_map[code]
+    return result
 
 
 # The three trailing numeric columns of a study-plan row: ASU credit, NQF
@@ -575,6 +603,10 @@ def _program_label(source):
 # appear in the question for its semester plan to be attached.
 _PROGRAM_LABEL_OVERRIDES = {
     "BS-CS-cyber-security-track": "Bachelor of Computer Science Cyber Security",
+    # "AI Track", not "Artificial Intelligence": CSC 351 Artificial
+    # Intelligence is a course in BOTH tracks, so the course name must not
+    # select the AI track's plan.
+    "BS-in-Computer-science-AI-track": "Bachelor of Computer Science AI Track",
 }
 
 
@@ -606,7 +638,9 @@ def get_semester_plan_for_text(text):
     matched = {}
     for source, semesters in plans.items():
         label_words = [w for w in _program_label(source).lower().split() if w not in _SEMESTER_PLAN_STOPWORDS]
-        if label_words and all(w in lowered for w in label_words):
+        # whole words: a short label word like "ai" occurs inside "certain",
+        # "maintain", ... (and "law" inside "lawyer")
+        if label_words and all(re.search(r"\b" + re.escape(w) + r"\b", lowered) for w in label_words):
             matched[source] = semesters
     # A question about the "Bachelor of Computer Science Cyber Security" track
     # also contains every word of the general "Bachelor Computer Science"
@@ -753,7 +787,8 @@ def keyword_guaranteed_matches(question, chunks=None):
 # rather than trusted to prompt-following alone.
 # The Cyber Security track reuses the general programme's CSC codes, sometimes
 # with a different prerequisite (CSC 221 needs CSC 112 there, CSC 212 here).
-_CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science", "BS-CS-cyber-security-track")
+_CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science", "BS-CS-cyber-security-track",
+                       "BS-in-Computer-science-AI-track")
 # The Law family: an English-taught LLB (Hons) Law and an Arabic-taught
 # Bachelor in Law, with different entry requirements, courses and fees. Tested
 # example: "what are the admission requirements for the Bachelor in Law" put
@@ -781,6 +816,11 @@ _PROGRAM_FAMILIES = [
     # usually also says "bachelor in computer science"
     (("cyber security", "cybersecurity", "cyber-security"),
      "BS-CS-cyber-security-track", _CS_FAMILY_PREFIXES, True),
+    # "artificial intelligence" alone is NOT a trigger: it's also the name of
+    # CSC 351, a course in both tracks
+    (("ai track", "ai-track", "artificial intelligence track", "track in artificial intelligence",
+      "track in ai"),
+     "BS-in-Computer-science-AI-track", _CS_FAMILY_PREFIXES, True),
     (("bachelor of computer science", "bachelor computer science", "bachelor in computer science"),
      "Bachelor-Computer-Science", _CS_FAMILY_PREFIXES, False),
     (("master of computer science", "master computer science", "master in computer science"),
@@ -797,14 +837,34 @@ _PROGRAM_FAMILIES = [
 
 
 def _detect_program_prefix(text):
-    """Return (prefix, family_prefixes, promote) for the specific program named
-    in `text` (e.g. "Bachelor-Computer-Science"), or None if no program in an
-    ambiguous family is named specifically enough to disambiguate."""
+    """Return (prefixes, family_prefixes, promote) for the program(s) named in
+    `text`, or None if no program in an ambiguous family is named specifically
+    enough to disambiguate.
+
+    `prefixes` is a tuple: a comparison question can name several members of
+    one family ("the AI track vs the Cyber Security track") and all of them
+    are promoted - returning only the first one demoted the second, so a
+    comparison retrieved only Cyber Security chunks. Within a family, a
+    specific match (promote=True, e.g. a CS track) overrides a generic one
+    (promote=False) whose keywords it also contains ("Bachelor of Computer
+    Science Cyber Security Track" also says "bachelor of computer science")."""
     lowered = text.lower()
-    for keywords, prefix, family, promote in _PROGRAM_FAMILIES:
-        if any(kw in lowered for kw in keywords):
-            return prefix, family, promote
-    return None
+    matched = [(prefix, family, promote) for keywords, prefix, family, promote in _PROGRAM_FAMILIES
+               if any(kw in lowered for kw in keywords)]
+    if not matched:
+        return None
+    family = matched[0][1]
+    same_family = [m for m in matched if m[1] == family]
+    if any(promote for _, _, promote in same_family):
+        same_family = [m for m in same_family if m[2]]
+    return tuple(prefix for prefix, _, _ in same_family), family, same_family[0][2]
+
+
+def named_programme_labels(text):
+    """Programme labels (as _program_label gives them) of the programmes `text`
+    names, via the same keywords the reranking uses. Empty if none."""
+    detected = _detect_program_prefix(text)
+    return {_program_label(prefix) for prefix in detected[0]} if detected else set()
 
 
 def _rerank_by_program(chunks, detected):
@@ -815,11 +875,11 @@ def _rerank_by_program(chunks, detected):
     original score order."""
     if not detected:
         return chunks
-    prefix, family, promote = detected
+    prefixes, family, promote = detected
     own, preferred, demoted = [], [], []
     for chunk in chunks:
         source = chunk["source"]
-        if source.startswith(prefix):
+        if source.startswith(prefixes):
             (own if promote else preferred).append(chunk)
         elif source.startswith(family):
             demoted.append(chunk)
