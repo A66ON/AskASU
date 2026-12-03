@@ -373,11 +373,15 @@ def condense_question(history, question, client, current_topic=""):
     return rewritten, topic
 
 
-def _format_semester_item(item, glossary):
+def _format_semester_item(item, glossary, credit=3):
     if item.startswith("[elective: "):
-        return item[len("[elective: "):-1]
-    title = glossary.get(item)
-    return f"{item} ({title})" if title else item
+        text = item[len("[elective: "):-1]
+    else:
+        title = glossary.get(item)
+        text = f"{item} ({title})" if title else item
+    # 3 credits is the norm and is stated once in the block's heading; only
+    # the exceptions (e.g. Interior Design's 6-credit studio) are marked.
+    return text if credit == 3 else f"{text} [{credit} Cr]"
 
 
 def build_context(chunks, glossary, prereqs, semester_plans):
@@ -404,7 +408,10 @@ def build_context(chunks, glossary, prereqs, semester_plans):
         for source, semesters in sorted(semester_plans.items()):
             ref_lines.append(f"{source}:")
             for s in semesters:
-                items_text = ", ".join(_format_semester_item(i, full_glossary) for i in s["items"])
+                credits = s.get("credits") or [3] * len(s["items"])
+                items_text = ", ".join(
+                    _format_semester_item(i, full_glossary, cr) for i, cr in zip(s["items"], credits)
+                )
                 completeness = "" if s["complete"] else " [INCOMPLETE - table partly unreadable, do not present as the full semester]"
                 ref_lines.append(
                     f"  Year {s['year']}, {s['semester']} Semester "
@@ -412,8 +419,9 @@ def build_context(chunks, glossary, prereqs, semester_plans):
                 )
         context += (
             "\n\n---\n\nSemester plan reference (official, already-sequenced grouping; "
-            "every course below is 3 credit hours - that figure is not missing or "
-            "unconfirmed, it's uniform across the whole program):\n" + "\n".join(ref_lines)
+            "every course below is 3 credit hours unless marked otherwise in brackets, "
+            "e.g. [6 Cr] - those figures are confirmed from the study plan, not missing "
+            "or estimated):\n" + "\n".join(ref_lines)
         )
 
     return context

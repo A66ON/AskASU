@@ -22,17 +22,17 @@ METADATA_PATH = f"{VECTOR_DIR}/metadata.jsonl"
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 # Matches course codes like "CSC 437", "CSC437", "ENG 111"
-CODE_PATTERN = re.compile(r"\b([A-Z]{2,4})\s?-?\s?(\d{3})\b")
+CODE_PATTERN = re.compile(r"\b([A-Z]{2,4})\s?-?\s?(\d{3,4})\b")
 
 # Matches a course-heading line like "CSC 241 - Scientific Research Methods" or
 # "CSC426-Graduation Project 2". Anchored to a line start/end (via MULTILINE
 # and the trailing lookahead) so it can't span across a line break and latch
 # onto an unrelated mid-sentence mention of the same code elsewhere.
 TITLE_PATTERN = re.compile(
-    r"(?m)^[ \t]*([A-Z]{2,4})[ \t]?(\d{3})[ \t]*-[ \t]*([A-Z][^\n(]{2,60}?)[ \t]*(?=\n|\(|$)"
+    r"(?m)^[ \t]*([A-Z]{2,4})[ \t]?(\d{3,4})[ \t]*-[ \t]*([A-Z][^\n(]{2,60}?)[ \t]*(?=\n|\(|$)"
 )
 # Matches a course-table row like "6 | CSC 437 | Cloud computing | CSC 332 | ..."
-PIPE_PATTERN = re.compile(r"\|\s*([A-Z]{2,4}\s?\d{3})\s*\|\s*([^|]+?)\s*\|")
+PIPE_PATTERN = re.compile(r"\|\s*([A-Z]{2,4}\s?\d{3,4})\s*\|\s*([^|]+?)\s*\|")
 
 # Matches a cleanly-OCR'd study-plan table row: a row number, a course code, a
 # title, an optional prerequisite (another code, a literal "-", or nothing),
@@ -44,15 +44,22 @@ PIPE_PATTERN = re.compile(r"\|\s*([A-Z]{2,4}\s?\d{3})\s*\|\s*([^|]+?)\s*\|")
 # prerequisite. This is deliberately conservative: it's meant to catch the
 # well-formed Bachelor/Master study-plan tables, not force a match everywhere.
 PREREQ_ROW_PATTERN = re.compile(
-    r"(?m)^[ \t]*\d+[ \t]+([A-Z]{2,4}[ \t]?\d{3})[ \t]+(.*?)[ \t]+"
-    r"(?:([A-Z]{2,4}[ \t]?\d{3})|-)?[ \t]*(\d+)[ \t]+(\d+)[ \t]+(\d+)[ \t]*$"
+    r"(?m)^[ \t]*\d+[ \t]+([A-Z]{2,4}[ \t]?\d{3,4})[ \t]+(.*?)[ \t]+"
+    r"(?:([A-Z]{2,4}[ \t]?\d{3,4})|-)?"
+    # optional Lecture/Lab hours pair (Interior Design's tables have these two
+    # extra columns before the credits, e.g. "... IND 1092 1 4 3 12 6")
+    r"(?:[ \t]+(?:\d+|-)[ \t]+(?:\d+|-))?"
+    r"[ \t]*(\d+)[ \t]+(\d+)[ \t]+(\d+)[ \t]*$"
 )
 
 # Inside PREREQ_ROW_PATTERN's title group, any of these means the row's
 # prerequisite column held more than the pattern can capture: a "+" joining
 # several codes, a course code (the title itself never contains one), or a
 # credit-hours requirement like "90 Credit Hours" / "30 Hrs".
-_AMBIGUOUS_PREREQ_IN_TITLE = re.compile(r"\+|\b[A-Z]{2,4}[ \t]?\d{3}\b|\bCredit[ \t]+Hours?\b|\bHrs\b", re.I)
+_AMBIGUOUS_PREREQ_IN_TITLE = re.compile(r"\+|\b[A-Z]{2,4}[ \t]?\d{3,4}\b|\bCredit[ \t]+Hours?\b|\bHrs\b|\bApproval\b", re.I)
+# A prerequisite that isn't (only) a course: a credit-hours threshold or a
+# department approval, e.g. "90 Hrs & IND 3113", "Dept. Approval".
+_NON_COURSE_REQUIREMENT = re.compile(r"\bHrs\b|\bHours?\b|\bApproval\b", re.I)
 
 # Matches an explicit "(Prerequisite: CODE)" / "(Prerequisite: CODE & CODE)"
 # annotation at the end of a course-description paragraph - a second,
@@ -67,7 +74,7 @@ PREREQ_ANNOTATION_PATTERN = re.compile(r"\(Prerequisite:?\s*([^)]+)\)", re.I)
 
 # Matches a study-plan semester header like "Year 1 — First Semester (15 Cr)".
 SEMESTER_HEADER_PATTERN = re.compile(
-    r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—\-][ \t]*(First|Second)[ \t]+Semester[ \t]*\([ \t]*(\d+)[ \t]*Cr\)"
+    r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—\-]+[ \t]*(First|Second)[ \t]+Semester[ \t]*\([ \t]*(\d+)[ \t]*Cr\)"
 )
 # The row's OWN course code - just the first code right after the leading row
 # number, before the title/prerequisite/credit columns. Deliberately looser
@@ -75,7 +82,7 @@ SEMESTER_HEADER_PATTERN = re.compile(
 # here we only need to know which course the row IS, not its prerequisite -
 # so a row mangled later on (like Database Systems' cut-off credit columns)
 # still contributes its code.
-SEMESTER_ROW_CODE_PATTERN = re.compile(r"(?m)^[ \t]*\d+[ \t]+([A-Z]{2,4}[ \t]?\d{3})\b")
+SEMESTER_ROW_CODE_PATTERN = re.compile(r"(?m)^[ \t]*\d+[ \t]+([A-Z]{2,4}[ \t]?\d{3,4})\b")
 # A codeless elective slot, e.g. "2 - University Elective (Group 1) 3 12 5".
 SEMESTER_ELECTIVE_PATTERN = re.compile(
     r"(?m)^[ \t]*\d+[ \t]+-[ \t]+([A-Z][^\n]{2,60}?)[ \t]+\d+[ \t]+\d+[ \t]+\d+[ \t]*$"
@@ -87,6 +94,10 @@ SEMESTER_ELECTIVE_PATTERN = re.compile(
 # read, bounded or not: comfortably more than the ~6-row table a semester
 # actually has, nowhere near enough to reach the next section.
 _SEMESTER_SEGMENT_MAX_CHARS = 420
+# A line that starts a different table after a study plan's semesters, e.g.
+# "University Elective Courses", "Programme Elective Courses (15 Cr)",
+# "Group 1 (3 Cr)".
+_NEXT_TABLE_TITLE = re.compile(r"(?mi)^[ \t]*(?:[A-Za-z ]*Elective Courses\b|Group[ \t]+\d)")
 
 _all_chunks_cache = None
 _model_cache = None
@@ -97,7 +108,7 @@ _semester_plan_cache = None  # {source: [{"year", "semester", "credit_hours", "i
 
 
 def _normalize_code(code):
-    return re.sub(r"([A-Z]+)[ \t]?(\d{3})", r"\1 \2", code.strip())
+    return re.sub(r"([A-Z]+)[ \t]?(\d{3,4})", r"\1 \2", code.strip())
 
 
 def load_all_chunks():
@@ -173,7 +184,7 @@ def build_code_glossary():
             if _is_sane_title(title) and code not in glossary:
                 glossary[code] = title
         for m in PIPE_PATTERN.finditer(text):
-            code = re.sub(r"([A-Z]+)\s?(\d{3})", r"\1 \2", m.group(1).strip())
+            code = re.sub(r"([A-Z]+)\s?(\d{3,4})", r"\1 \2", m.group(1).strip())
             title = m.group(2).strip()
             if re.match(r"^\d+$", title):
                 continue
@@ -266,7 +277,18 @@ def _prereqs_from_descriptions():
                 for cm in CODE_PATTERN.finditer(ann.group(1))
             ]
             prereq_codes = [p for p in prereq_codes if p != code]
-            if prereq_codes and code not in prereqs:
+            if code in prereqs:
+                continue
+            if _NON_COURSE_REQUIREMENT.search(ann.group(1)):
+                # e.g. "90 Hrs & IND 3113" or "Dept. Approval": keeping only
+                # the course codes would silently drop the rest ("IND 3113"),
+                # or record nothing at all, so the stated requirement is kept
+                # as written. (For "(Prerequisites: ...)" the annotation
+                # pattern's group starts with the leftover "s:", hence the
+                # first substitution.)
+                stated = re.sub(r"^s?\s*:\s*-?\s*", "", ann.group(1))  # also a stray leading "-" ("- Dept Approval")
+                prereqs[code] = re.sub(r"\s+", " ", stated).strip()
+            elif prereq_codes:
                 prereqs[code] = " & ".join(prereq_codes)
     return prereqs
 
@@ -305,6 +327,33 @@ def get_relevant_prereqs(question, chunks):
         mentioned_codes.update(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(chunk["text"].upper()))
 
     return {code: prereq_map[code] for code in mentioned_codes if code in prereq_map}
+
+
+# The three trailing numeric columns of a study-plan row: ASU credit, NQF
+# credit, NQF level ("... 3 12 6", or "... 6 24 8" for a 6-credit studio).
+_ROW_CREDIT_COLUMNS = re.compile(r"[ \t](\d{1,2})[ \t]+\d+[ \t]+\d+[ \t]*$")
+
+
+def _row_credit(segment, row_start):
+    """ASU credit hours of the study-plan row starting at `row_start`.
+
+    Most courses are 3 credits, but not all - Interior Design's Studio 5
+    (IND 4115) and Graduation Project (IND 4116) are 6 each - so the value is
+    read from the row's own credit column. Falls back to 3 when the row's
+    trailing columns didn't survive extraction, the same assumption every
+    programme relied on before credits were read per row."""
+    line_end = segment.find("\n", row_start)
+    line = segment[row_start:line_end if line_end != -1 else len(segment)]
+    m = _ROW_CREDIT_COLUMNS.search(line)
+    credit = int(m.group(1)) if m else 3
+    return credit if 1 <= credit <= 12 else 3
+
+
+def _clean_elective_title(title):
+    """'University Elective ( Group 1) - 3 0' -> 'University Elective ( Group 1)':
+    drop the prerequisite dash and Lec/Lab columns the elective-row pattern's
+    title group swallows when a table has those extra columns."""
+    return re.sub(r"(?:[ \t]+(?:-|\d+))+$", "", title.strip())
 
 
 def _rejoin_chunks(chunks):
@@ -374,17 +423,25 @@ def build_semester_plan():
             natural_end = headers[i + 1].start() if i + 1 < len(headers) else len(text)
             end = min(natural_end, start + _SEMESTER_SEGMENT_MAX_CHARS)
             segment = text[start:end]
+            # The last semester has no following header, and in Interior
+            # Design's plan the University Elective list comes right after it
+            # - so its rows ("1 ISL 101 Islamic Culture ...") were read as
+            # part of Year 4 Second Semester. Stop at that next table's title.
+            next_table = _NEXT_TABLE_TITLE.search(segment)
+            if next_table:
+                segment = segment[:next_table.start()]
 
             positioned_items = [
-                (m.start(), _normalize_code(m.group(1)))
+                (m.start(), _normalize_code(m.group(1)), _row_credit(segment, m.start()))
                 for m in SEMESTER_ROW_CODE_PATTERN.finditer(segment)
             ]
             positioned_items += [
-                (m.start(), f"[elective: {m.group(1).strip()}]")
+                (m.start(), f"[elective: {_clean_elective_title(m.group(1))}]", _row_credit(segment, m.start()))
                 for m in SEMESTER_ELECTIVE_PATTERN.finditer(segment)
             ]
             positioned_items.sort()
-            items = [item for _, item in positioned_items]
+            items = [item for _, item, _ in positioned_items]
+            credits = [credit for _, _, credit in positioned_items]
             if not items:
                 continue
 
@@ -394,7 +451,8 @@ def build_semester_plan():
                 "semester": h.group(2),
                 "credit_hours": credit_hours,
                 "items": items,
-                "complete": len(items) * 3 >= credit_hours,
+                "credits": credits,
+                "complete": sum(credits) >= credit_hours,
             })
 
         if semesters:
