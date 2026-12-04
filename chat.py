@@ -315,7 +315,9 @@ Human Resources track. Name the track in the topic and rewritten question ("Bach
 of Business Administration Business Analytics Track" / "... Human Resources Track") \
 when the student is asking about one. "Human Resources Management" on its own is also \
 a course (BA 231) in all three - asking about that course is not the same as asking \
-about the Human Resources track. Otherwise "Bachelor of Business Administration" means \
+about the Human Resources track. A PhD / doctorate / doctoral question is the "PhD in \
+Business Administration" (a 3-year doctoral programme, course codes like PBA701) - never \
+rewrite it as the Bachelor. Otherwise "Bachelor of Business Administration" means \
 the general programme.
 
 ASU also has two different accounting degrees: the "Bachelor in Accounting and \
@@ -747,6 +749,19 @@ def ask(question, client, history=None, current_topic=""):
                 "in the available documents and suggest contacting ASU; do not give another "
                 "programme's figures as its fees."
             )
+    # PhD in Business Administration: no fee figures in any document (ASU's
+    # fee screenshot isn't ingested - gap for the fees pass). Asked "How much
+    # does the PhD in Business Administration cost?", the model gave the
+    # Bachelor's 92.700 BD per credit hour (2 of 2) and once the Bachelor's
+    # 135 credit hours.
+    if is_fee_question and re.search(r"\b(?:phd|ph\.d|doctorate|doctoral)\b", search_query, re.I):
+        user_message += (
+            "\n\nNote: the available documents contain no fee information for the PhD in Business "
+            "Administration. The fee figures in the documents (e.g. 92.700 BD per credit hour, 144.200 BD "
+            "per credit hour) are for Bachelor's and Master's programmes, not the PhD. Say that the "
+            "PhD's fees are not in the available documents and suggest contacting ASU; do not give "
+            "another programme's figures as its fees. (The PhD itself is 54 credit hours over 3 years.)"
+        )
     # ASU_6_PRO Project in the Mechanical and Electrical Bridging programmes:
     # both descriptors say the module "will spread over the first and second
     # semesters of Year 4" (same boilerplate - the 4-year programme's

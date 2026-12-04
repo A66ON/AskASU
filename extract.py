@@ -47,6 +47,9 @@ FULL_OCR_PAGES = {
     # the "Foundation Year Completion Certificate" line and aims 4-5; OCR
     # reads both pages in full, programme name included
     "BEng-Hons-Architactural-Engineering-Brochure.pdf": None,
+    # PhD in Business Administration brochure page 1: 249 "(cid:N)" tokens
+    # standing in for real values ("Arabic", "12 Courses + Dissertation")
+    "PHD-in-Business-Administration-Brochure.pdf": {1},
 }
 # The opposite case: a page over UNREADABLE_FONT_THRESHOLD only because of a
 # small decorative strip, whose text layer is otherwise clean. OCR of the
@@ -132,6 +135,12 @@ SOURCE_TEXT_CORRECTIONS = {
         ("ASU_6_FECForensic", "ASU_6_FEC Forensic", "OCR dropped the space after the code"),
         ("ASU_6_GT2Geotechnics2", "ASU_6_GT2 Geotechnics 2", "OCR dropped two spaces"),
         ("Structural Designand Analysis", "Structural Design and Analysis", "OCR ran two words together (2 headings)"),
+    ],
+    # PhD in Business Administration brochure page 1 (whole-page OCR)
+    "PHD-in-Business-Administration-Brochure.pdf": [
+        ("Dr. Ziad Putigat", "Dr. Ziad Zurigat", "OCR misread the name (the email says Ziad.Zurigat)"),
+        ("mn in Business Arabic Full Time", "PhD in Business Administration Arabic Full Time",
+         "OCR split the 'PhD in Business Administration' box across two lines"),
     ],
     "BEng-Hons-Architactural-Engineering-Brochure.pdf": [
         ("1. Architectural Engineer", "Career Paths\n1. Architectural Engineer",
@@ -290,6 +299,13 @@ TRANSCRIBED_PAGES = {
     # BEng (Hons) Electrical and Electronic Engineering (Bridging): 1 page
     "Electrical-Electronic-Engineering-Bridging02.pdf": {
         1: "data/transcriptions/Electrical-Electronic-Engineering-Bridging02.txt"},
+    # PhD in Business Administration: image-only; page 1 is the year-by-year
+    # schedule (its "Elective Course" rows have no code - slots filled from the
+    # elective pool, written as such), page 2 the categorized tables
+    # (Compulsory / Elective / Dissertation - the authoritative list)
+    "PHD-in-Business-Administration-Study-Plan.pdf": {
+        1: "data/transcriptions/PHD-in-Business-Administration-Study-Plan-p1.txt",
+        2: "data/transcriptions/PHD-in-Business-Administration-Study-Plan-p2.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
@@ -300,10 +316,13 @@ def verify_study_plan_totals(transcription, label):
     rows = re.findall(r"(?m)^Year (\d), (Semester \d|Summer): .* - (\d+) (?:CATS|credits)", transcription)
     totals = re.findall(
             r"(?m)^Year (\d) total: Semester 1 (\d+) CATS, Semester 2 (\d+) CATS, year (\d+) CATS", transcription)
-    if rows and not totals:
-        # the Civil Engineering (Bridging) plan prints no totals - nothing to
-        # check against; transcribed and checked by eye only
-        print(f"  transcription check for {label}: no printed totals to check ({len(rows)} rows, checked by eye)")
+    if not totals:
+        # the Bridging plans print no totals, and the PhD plan's rows aren't in
+        # this year/semester/CATS form - nothing to check against here;
+        # transcribed and checked by eye (the PhD's 27 + 9 + 18 = 54 credit
+        # hours is checked in check_phd_business_administration.py)
+        print(f"  transcription check for {label}: no printed totals to check ({len(rows)} CATS/credit rows, "
+              "checked by eye)")
         return
     for year, sem1, sem2, total in totals:
         for semester, printed in (("Semester 1", sem1), ("Semester 2", sem2)):
@@ -322,7 +341,8 @@ def verify_transcription(page, transcription, label):
     directions (nothing dropped, nothing invented), and every number in the
     transcription must occur somewhere in the PDF. Prints what's wrong."""
     pdf_text = page.dedupe_chars().extract_text() or ""
-    if not pdf_text.strip():
+    # under 20 characters is no text layer (PhD plan page 2 has one stray "ر")
+    if len(pdf_text.strip()) < 20:
         verify_study_plan_totals(transcription, label)
         return
     def amounts(t): return set(re.findall(r"(\d+(?:\.\d+)?)\s*BD", t))

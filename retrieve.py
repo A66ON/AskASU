@@ -693,6 +693,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # Civil-Engineering-Bridging01 / -3-4 / -1-5-8: the generic rule would cut
     # "-1-5-8" down to "...-Bridging-1"
     "Civil-Engineering-Bridging": "BEng Hons Civil Engineering Bridging",
+    "PHD-in-Business-Administration": "PhD in Business Administration",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1140,6 +1141,30 @@ _KEYWORD_GUARANTEED_PHRASES = [
                    r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|ielts|qualifications?|diploma)\b)", re.I),
         re.compile(r"Entry Requirements|IELTS"),
         "Electrical-Electronic-Engineering-Bridging01",
+    ),
+    # PhD in Business Administration: the plan (both pages - the schedule
+    # and the categorized tables with the elective pool), the brochure's
+    # Career Paths / Entry Requirements page
+    (
+        re.compile(r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)"
+                   r"(?=.*\b(?:years?|courses?|semesters?|study\s+plan|compulsory|credit|dissertation|modules?)\b)", re.I),
+        re.compile(r"PhD in Business Administration - Study Plan"),
+        "PHD-in-Business-Administration-Study-Plan",
+    ),
+    # its elective pool sits in chunks WITHOUT the plan's header line (the
+    # categorized table is split): asked "Which elective courses can I
+    # choose?", the model said the list wasn't in the material (2 of 2)
+    (
+        re.compile(r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)(?=.*\b(?:electives?|optional|choose|choice)\b)", re.I),
+        re.compile(r"^Elective: |Elective Program Courses", re.M),
+        "PHD-in-Business-Administration-Study-Plan",
+    ),
+    (
+        re.compile(r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|"
+                   r"requirements?|eligib\w*|apply)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements"),
+        "PHD-in-Business-Administration-Brochure",
     ),
 ]
 
@@ -1756,7 +1781,7 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # same family: different programme, same subject area, overlapping course
 # titles ("Principles of Management" is BA101 in the Arabic-taught ones).
 _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track",
-                             "BA-Hons-Business-Managment")
+                             "BA-Hons-Business-Managment", "PHD-in-Business-Administration")
 # The English-taught Bachelor in Accounting and Finance (ACF codes) and the
 # Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
@@ -1825,6 +1850,10 @@ _PROGRAM_FAMILIES = [
     (("human resources track", "human resource track", "hr track", "track in human resources",
       "human resources management track"),
      "Human-Resources-Track", _BUSINESS_FAMILY_PREFIXES, True),
+    # the PhD: specific (promote) - "PhD in Business Administration" also
+    # says "business administration", the generic Bachelor entry below
+    (("phd", "ph.d", "doctorate", "doctoral", "doctor of philosophy"),
+     "PHD-in-Business-Administration", _BUSINESS_FAMILY_PREFIXES, True),
     (("business administration",),
      "Bachelor-of-Business-Administration", _BUSINESS_FAMILY_PREFIXES, False),
     # same shape again: Accounting and Finance is the specific match, plain

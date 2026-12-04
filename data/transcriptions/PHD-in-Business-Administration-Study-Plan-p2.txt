@@ -1,0 +1,29 @@
+PhD in Business Administration - Study Plan, categorized course tables (the authoritative course list).
+Each line is one row: category, course code, course title, ASU credit hours, prerequisite as this table prints it, NQF credit / level.
+
+Compulsory Program Courses (27 credit hours - all 9 are required):
+Compulsory: PBA701 Research Methods and Applied Statistics Seminar - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PBA702 Preparatory Course for Doctoral Dissertation - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PBA703 In-Depth Studies on Advanced Administrative Issues - 3 credit hours, prerequisite '-' in this table (the year-by-year schedule and the course description give PBA702) (NQF credit 12, NQF level 10)
+Compulsory: PBA741 Seminar in Financial and Monetary Markets - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PBA721 Seminar in Production and Supply Chain Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PBA731 Advanced Management Studiest - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PBA751 Strategic Management and Planning - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PBA711 Strategic Human Resource Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PBA734 Business Intelligence - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+
+Elective Program Courses (9 credit hours - the student chooses 3 of these 9 courses, one for each elective slot in the schedule):
+Elective: PBA761 Advanced Marketing Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA742 Investment and Portfolio Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC713 Managerial Accounting - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA752 International Business Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA753 Entrepreneurship and Small Business Strategies - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA722 Project Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA712 Organizational Change and Development - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA713 Knowledge Management and Technology - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA733 Insurance and Risk Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+
+Dissertation:
+Dissertation: PBA799 Doctoral Dissertation - 18 credit hours, prerequisite 27 credit hours / PBA701 / PBA702 / PBA703 (NQF credit 72, NQF level 10)
+
+Total: 27 compulsory + 9 elective + 18 dissertation = 54 credit hours.
