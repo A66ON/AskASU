@@ -62,8 +62,8 @@ def deterministic():
           "LLB cost question gets the LLB's 7 fee rows")
     check(sorted(rows("LLB vs BA (Hons) Business Management fees")) == ["BA (Hons) Business Management", "LLB (Hons) Law"],
           "a comparison gets both programmes' rows")
-    check(not rows("BEng (Hons) Civil Engineering fees") and not rows("Bachelor in Law - how much does it cost?"),
-          "not for BEng (Hons) or the Arabic-taught Bachelor in Law")
+    check(list(rows("BEng (Hons) Civil Engineering fees")) == ["BEng (Hons)"] and not rows("Bachelor in Law - how much does it cost?"),
+          "BEng (Hons) Civil Engineering gets the BEng rows (not the LLB's); nothing for the Arabic-taught Bachelor in Law")
     check(not rows("What are the entry requirements for LLB?"), "not for a non-fee question")
 
 

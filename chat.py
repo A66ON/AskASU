@@ -17,6 +17,7 @@ from retrieve import (
     CODE_PATTERN,
     described_codes,
     undescribed_business_management_modules,
+    undescribed_modules,
     business_management_plan_reference,
     dual_award_fee_rows,
     programme_fee_lines,
@@ -327,6 +328,10 @@ London South Bank University, module codes like ASU_6_SML). It is a different \
 programme from the "Bachelor of Business Administration". Use "BA (Hons) Business \
 Management" when the student says business management; "Hons" together with \
 business management never means the LLB.
+
+ASU also has a "BEng (Hons) Civil Engineering" (taught in English, a Dual Award with \
+London South Bank University, module codes like ASU_6_IDP). Use "BEng (Hons) Civil \
+Engineering" when the student says civil engineering; "BEng (Hons)" never means the LLB.
 
 Always write both the TOPIC and the QUESTION in English, even when the student \
 wrote in Arabic or another language - translate faithfully, without adding or \
@@ -699,7 +704,8 @@ def ask(question, client, history=None, current_topic=""):
             + "\n".join(f"- {row}" for row in rows)
             + "\nIf asked about this programme's fees, give BOTH year bands - the first-year total "
             "and the Years 2, 3 and 4 total - each with its own scholarship tiers, copying every "
-            "figure exactly. The first-year figure does not apply to Years 2-4. Do not add the "
+            "figure exactly. The first-year figure does not apply to Years 2-4. The first year is "
+            "the Foundation year (Level S); Years 2, 3 and 4 are Levels 4, 5 and 6. Do not add the "
             "years up into a total for the degree."
         )
     for label, lines, has_annual_total, not_from in programme_fee_lines(search_query):
@@ -715,16 +721,20 @@ def ask(question, client, history=None, current_topic=""):
         if not_from:
             note += f" Do not use figures from {not_from}."
         user_message += note
-    if bm_modules:
-        names = ", ".join(f"{code} ({title})" for code, title in bm_modules)
+    # Programmes with no module descriptors (BA (Hons) Business Management,
+    # BEng (Hons) Civil Engineering): a module asked about gets "not
+    # described - don't infer from the title".
+    for programme in sorted({p for p, _, _ in undescribed_modules(retrieval_question, programme_text=search_query)}):
+        names = ", ".join(f"{code} ({title})" for p, code, title in
+                          undescribed_modules(retrieval_question, programme_text=search_query) if p == programme)
         user_message += (
-            f"\n\nNote: {names} is a module of the BA (Hons) Business Management. ASU has not "
-            "published module descriptions for this programme - the documents give only each "
-            "module's title, code, level, credits and place in the study plan. If asked what "
-            "the module is about or covers, say clearly that its content is not described in "
-            "the available material (you may give its code, level, credits and year/semester). "
-            "Do not infer its content from its title, from the programme brochure's general "
-            "aims, or from similarly named courses in other programmes."
+            f"\n\nNote: {names} is a module of the {programme}. The available documents have no "
+            "module descriptions for this programme - they give only each module's title, code, "
+            "level, credits and place in the study plan. If asked what the module is about or "
+            "covers, say clearly that its content is not described in the available material (you "
+            "may give its code, level, credits and year/semester). Do not infer its content from "
+            "its title, from the programme brochure's general aims, or from similarly named "
+            "courses in other programmes."
         )
 
     # include recent conversation turns so the model keeps track of what's

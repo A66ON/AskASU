@@ -686,6 +686,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "LLB-Hons-Law": "LLB Hons Law",
     # -Brochure / -Study-Plan; "Managment" [sic] is ASU's own filename spelling
     "BA-Hons-Business-Managment": "BA Hons Business Management",
+    "BEng-Hons-Civil-Engineering": "BEng Hons Civil Engineering",
 }
 
 
@@ -965,7 +966,7 @@ _KEYWORD_GUARANTEED_PHRASES = [
     # plan uses the same ASU_n_XXX module codes, and "BA (Hons) Business
     # Management" also says "hons".
     (
-        re.compile(r"^(?!.*\bbusiness\s+management\b)(?=.*\b(?:llb|hons)\b)"
+        re.compile(r"^(?!.*\b(?:business\s+management|civil\s+engineering|beng)\b)(?=.*\b(?:llb|hons)\b)"
                    r"(?=.*\b(?:levels?|years?|modules|study\s+plan|foundation)\b)", re.I),
         re.compile(r"\bASU[ _]?[S456][ _]+[A-Z0-9]{3}\b"),
         "LLB-Hons-Law",
@@ -996,6 +997,21 @@ _KEYWORD_GUARANTEED_PHRASES = [
                    r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
         re.compile(r"Career Paths"),
         "BA-Hons-Business-Managment",
+    ),
+    # BEng (Hons) Civil Engineering: the same two guarantees (its plan is a
+    # transcription, one module per line; its Career Paths list shares
+    # brochure page 2 with the entry requirements).
+    (
+        re.compile(r"(?=.*\bcivil\s+engineering\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer|cats|internship)\b)", re.I),
+        re.compile(r"\bASU_[S456]_[A-Z]{3}\b"),
+        "BEng-Hons-Civil-Engineering-Study-Plan",
+    ),
+    (
+        re.compile(r"(?=.*\bcivil\s+engineering\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "BEng-Hons-Civil-Engineering",
     ),
 ]
 
@@ -1117,6 +1133,9 @@ def business_management_plan_reference():
 _DUAL_AWARD_FEE_NAMES = {
     "LLB-Hons-Law": "LLB (Hons) Law",
     BM_PREFIX: "BA (Hons) Business Management",
+    # the four BEng programmes share one set of rows: a header naming all
+    # four, then "College of Engineering BEng (Hons) Dual Award - ..." rows
+    "BEng-Hons-Civil-Engineering": "BEng (Hons)",
 }
 FEE_QUESTION = re.compile(
     r"\b(?:fees?|costs?|tuition|price|pay|paying|scholarships?|how\s+much|expensive|afford)\b", re.I)
@@ -1137,6 +1156,8 @@ def dual_award_fee_rows(text):
     names = []
     if re.search(r"\bbusiness\s+management\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES[BM_PREFIX])
+    if re.search(r"\bcivil\s+engineering\b", text, re.I):
+        names.append(_DUAL_AWARD_FEE_NAMES["BEng-Hons-Civil-Engineering"])
     # "hons" also appears in "BA (Hons) Business Management" and "BEng (Hons)"
     other_hons = re.sub(r"\b(?:ba|beng)\s*\(?hon(?:ou?r)?s\)?", " ", text, flags=re.I)
     if re.search(r"\bllb\b|\bhons\b|\bhonours\b", other_hons, re.I):
@@ -1228,23 +1249,65 @@ def asu_code_matches(question, chunks=None):
             if codes & {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(c["text"])}]
 
 
-def undescribed_business_management_modules(question, programme_text=""):
-    """BA (Hons) Business Management modules the question asks about, as
-    [(code, title)]. ASU never published module descriptors for this
-    programme, so the corpus has only each module's title, code, level and
-    credits. Excluded: the foundation modules it shares with the LLB (same
-    code, e.g. ASU_S_IEN Intermediate English), which the LLB descriptors do
-    describe. A module counts as asked about if its code is in the question,
-    or its title is and the question/topic names Business Management."""
+CE_PREFIX = "BEng-Hons-Civil-Engineering"
+
+
+def civil_engineering_modules():
+    """{code: title} from the BEng (Hons) Civil Engineering study plan (its
+    transcription writes one row per line: "Year 2, Semester 1: ASU_4_EMM
+    Engineering Mathematics and Modelling - 20 CATS, ...")."""
+    for doc in _document_texts():
+        if doc["source"].startswith(CE_PREFIX) and "Study-Plan" in doc["source"]:
+            return {m.group(1): m.group(2).strip()
+                    for m in re.finditer(r"(?m)^Year \d, (?:Semester \d|Summer): (ASU_[S456]_[A-Z]{3}) (.+?) - \d+ CATS",
+                                         doc["text"])}
+    return {}
+
+
+def _programmes_without_descriptors():
+    """[(programme name, trigger regex, {code: title} of its modules that are
+    described NOWHERE in the corpus)]. Neither programme has a module-
+    descriptor document:
+    - BA (Hons) Business Management: ASU never published one (confirmed
+      with Omar). Excluded: the foundation modules it shares with the LLB by
+      code (ASU_S_IEN Intermediate English, ...), which the LLB descriptors
+      describe.
+    - BEng (Hons) Civil Engineering: the site's "Module Descriptors" link
+      serves the OLD curriculum, whose modules (ASU_S_MA1 Mathematics 1, ...)
+      are different modules from the new plan's - not ingested. Excluded:
+      the university (HEC) requirements Bahrain Civilisation and History,
+      Human Rights and Arabic Language, which the LLB descriptors describe
+      under the same titles."""
     modules = asu_modules_by_programme()
-    bm = modules.get(BM_PREFIX, {})
     llb = modules.get("LLB-Hons-Law", {})
-    own = {code: title for code, title in bm.items() if code not in llb}
-    asked = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)} & set(own)
-    if re.search(r"\bbusiness\s+management\b", f"{question} {programme_text}", re.I):
-        q = f" {_title_key(question)} "
-        asked |= {code for code, title in own.items() if f" {_title_key(title)} " in q}
-    return [(code, own[code]) for code in sorted(asked)]
+    bm = {code: title for code, title in modules.get(BM_PREFIX, {}).items() if code not in llb}
+    ce = {code: title for code, title in civil_engineering_modules().items()
+          if code not in ("ASU_4_BCH", "ASU_4_HUR", "ASU_4_ALA", "ASU_4_ALN")}
+    return [("BA (Hons) Business Management", r"\bbusiness\s+management\b", bm),
+            ("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", ce)]
+
+
+def undescribed_modules(question, programme_text=""):
+    """Modules of a programme with no descriptors that the question asks
+    about, as [(programme, code, title)] - so chat.ask() can tell the model
+    their content isn't described rather than let it invent a description
+    from the title. A module counts as asked about if its code is in the
+    question, or its title is and the question/topic names its programme."""
+    asked_codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
+    found = []
+    for programme, trigger, own in _programmes_without_descriptors():
+        asked = asked_codes & set(own)
+        if re.search(trigger, f"{question} {programme_text}", re.I):
+            q = f" {_title_key(question)} "
+            asked |= {code for code, title in own.items() if f" {_title_key(title)} " in q}
+        found += [(programme, code, own[code]) for code in sorted(asked)]
+    return found
+
+
+def undescribed_business_management_modules(question, programme_text=""):
+    """[(code, title)] - undescribed_modules() for Business Management only."""
+    return [(code, title) for programme, code, title in undescribed_modules(question, programme_text)
+            if programme.startswith("BA (Hons) Business Management")]
 
 
 # ASU has more than one program sharing a short name - notably a Bachelor's AND a
@@ -1319,6 +1382,10 @@ _PROGRAM_FAMILIES = [
     # says "hons", and the first match picks the family
     (("business management",),
      "BA-Hons-Business-Managment", _BUSINESS_FAMILY_PREFIXES, True),
+    # also before the LLB: "BEng (Hons) Civil Engineering" says "hons". A
+    # family of one (no similarly-named programme yet) - promotes its chunks.
+    (("civil engineering",),
+     "BEng-Hons-Civil-Engineering", ("BEng-Hons-Civil-Engineering",), True),
     (("llb", "hons"),
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),

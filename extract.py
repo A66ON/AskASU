@@ -44,6 +44,15 @@ CELL_OCR_PAGES = {
 FULL_OCR_PAGES = {
     "BA-Hons-Business-Managment-Brochure.pdf": None,
 }
+# The opposite case: a page over UNREADABLE_FONT_THRESHOLD only because of a
+# small decorative strip, whose text layer is otherwise clean. OCR of the
+# BEng (Hons) Civil Engineering brochure's page 1 lost the programme's own
+# name ("BEng (Hons) cil sls aide Yee"); its text layer is correct apart from
+# the badge strip at the bottom (109 "(cid:N)" tokens). The text layer is
+# kept and only the lines holding "(cid:" are dropped.
+TEXT_LAYER_PAGES = {
+    "BEng-Hons-Civil-Engineering-Brochure.pdf": {1},
+}
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
 # codes ("LAWO21") and the LLB's level column, so 300 it is - with single-line
@@ -202,15 +211,44 @@ def text_page_by_cells(page):
 # (from the rendered page) writes each scholarship tier as one self-contained
 # line; verify_transcription() checks it against the PDF's own text layer on
 # every extraction.
+#
+# The BEng (Hons) Civil Engineering study plan (new curriculum) is a table
+# drawn from 500 tiny images with no text layer: per-cell OCR returned
+# garbage (the grid is 1,078 rectangles, no ruling lines) and whole-page OCR
+# found at most 24 of the 29 module codes, misreading some (ASU_5_EHY as
+# "ASU_S_EHY"). Transcribed row by row from the page rendered at 170 dpi.
 TRANSCRIBED_PAGES = {
     "All-Programmes-Taught-in-English2.pdf": {1: "data/transcriptions/All-Programmes-Taught-in-English2.txt"},
+    "BEng-Hons-Civil-Engineering-Study-Plan.pdf": {1: "data/transcriptions/BEng-Hons-Civil-Engineering-Study-Plan.txt"},
 }
+
+def verify_study_plan_totals(transcription, label):
+    """For a page with no text layer to compare against: each semester's
+    module CATS must add up to the printed semester total, and each year's to
+    the printed year total. Catches a dropped, duplicated or mis-typed row."""
+    problems = []
+    rows = re.findall(r"(?m)^Year (\d), (Semester \d|Summer): .* - (\d+) CATS", transcription)
+    for year, sem1, sem2, total in re.findall(
+            r"(?m)^Year (\d) total: Semester 1 (\d+) CATS, Semester 2 (\d+) CATS, year (\d+) CATS", transcription):
+        for semester, printed in (("Semester 1", sem1), ("Semester 2", sem2)):
+            got = sum(int(c) for y, s, c in rows if y == year and s == semester)
+            if got != int(printed):
+                problems.append(f"Year {year} {semester}: rows add up to {got}, table prints {printed}")
+        if int(sem1) + int(sem2) != int(total):
+            problems.append(f"Year {year}: {sem1} + {sem2} != {total}")
+    print(f"  transcription check for {label} (no text layer - CATS totals): "
+          + ("OK" if rows and not problems else "PROBLEMS"))
+    for p in problems:
+        print(f"    WARNING: {p}")
 
 def verify_transcription(page, transcription, label):
     """Every BD amount and percentage must match the PDF's text layer in BOTH
     directions (nothing dropped, nothing invented), and every number in the
     transcription must occur somewhere in the PDF. Prints what's wrong."""
     pdf_text = page.dedupe_chars().extract_text() or ""
+    if not pdf_text.strip():
+        verify_study_plan_totals(transcription, label)
+        return
     def amounts(t): return set(re.findall(r"(\d+(?:\.\d+)?)\s*BD", t))
     def percents(t): return set(re.findall(r"(\d+(?:\.\d+)?)\s*%", t))
     problems = []
@@ -257,6 +295,10 @@ def extract_pdf(filepath):
                     pages_data.append({"page": i + 1, "text": text})
                 continue
             text = page.extract_text()
+            if i + 1 in TEXT_LAYER_PAGES.get(os.path.basename(filepath), set()):
+                text = "\n".join(line for line in (text or "").splitlines() if "(cid:" not in line)
+                pages_data.append({"page": i + 1, "text": text})
+                continue
             if not text or len(text.strip()) < 50:
                 ocr_text = ocr_page(page)
                 if ocr_text and len(ocr_text.strip()) > len((text or "").strip()):
