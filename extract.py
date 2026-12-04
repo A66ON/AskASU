@@ -222,6 +222,40 @@ SOURCE_TEXT_CORRECTIONS = {
          "7. Legal Advisor in Finance, Banking & Insurance Sectors\n",
          "2-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
     ],
+    # PhD in Private Law brochure: same template and same text-layer problems
+    # as the PhD in Public Law's (the sidebar's layout differs slightly)
+    "PhD-in-Private-Law-Brochure.pdf": [
+        ("Dr. Nasiem Shawawreh\nPhD in Private Law\n+973 16036125\nnasiem.shawawreh@asu.edu.bh\nProgramme Details\n"
+         "Final Qualification Language of Study Mode of Study Dr. Husein Bani Issa\n"
+         "PhD in Private Law Arabic Full Time\n+973 16036122\nProgramme Structure\nhussain.baniessa@asu.edu.bh\n"
+         "Study Period Total Credit Hours Number of Courses\n3 Years 54 Credit Hours 12 Courses+ Dissertation\n",
+         "PhD in Private Law\n"
+         "Programme Coordinator: Dr. Nasiem Shawawreh | Office Number: +973 16036125 | Email: nasiem.shawawreh@asu.edu.bh\n"
+         "Head of Department: Dr. Husein Bani Issa | Office Number: +973 16036122 | Email: hussain.baniessa@asu.edu.bh\n"
+         "Programme Details\n"
+         "Final Qualification: PhD in Private Law | Language of Study: Arabic | Mode of Study: Full Time\n"
+         "Programme Structure\n"
+         "Study Period: 3 Years | Total Credit Hours: 54 Credit Hours | "
+         "Number of Courses: 12 Courses + Dissertation (18 Credit Hours)\n",
+         "sidebar contacts interleaved with the programme boxes; labels and values rejoined as the page shows them"),
+        ("‹Very Good›", "'Very Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, Master's, University's, graduate's)"),
+        ("3IN THE0 TOP 301+\nK th in e g g d l o o m ba o l a f c B c a r h e r d a i i t n a t a io ch n i f e r v o e m "
+         "d R Q a S te R d a 5 ti n St g a S rs y i s n te t m he A R r a a n b R k e R a d e n g k 3 i i 0 n o t n g h s "
+         "U i 2 n n 0 i t 2 v h e 6 e r s Q it S y Ra W n R k o a e r n d ld k 6 i U n 1 g n 3 s i i v n 2 e 0 t r h s 2 i "
+         "6 e ty Q S t U R h a n e n i v T k e i e m r d s e i t 3 s y 0 H I 1 m i + g p h W a e c o r t r E l R d d a w "
+         "u n c i k d a i t e n i o g in n s\nthe British Quality Assurance\nAgency for Higher Education\n(QAA)",
+         "", "badge strip captions (curved text) extracted as letter fragments"),
+        # page 2: 2-column Career Paths list with a wrapped item, interleaved.
+        # Item 7 has no "Sectors" here (the Public Law brochure has it)
+        ("1. Judge 5. Legal Expert for Human Rights & International\n2. Lawyer Organisations\n"
+         "3. Specialised International Arbitrator 6. Assistant University Professor\n"
+         "4. Specialised Legal Consultant 7. Legal Advisor in Finance, Banking & Insurance\n",
+         "1. Judge\n2. Lawyer\n3. Specialised International Arbitrator\n4. Specialised Legal Consultant\n"
+         "5. Legal Expert for Human Rights & International Organisations\n6. Assistant University Professor\n"
+         "7. Legal Advisor in Finance, Banking & Insurance\n",
+         "2-column list with a wrapped item, interleaved in the text layer; rewritten as the page shows it"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
@@ -410,6 +444,11 @@ TRANSCRIBED_PAGES = {
     "PhD-in-Public-Law-Study-Plan.pdf": {
         1: "data/transcriptions/PhD-in-Public-Law-Study-Plan-p1.txt",
         2: "data/transcriptions/PhD-in-Public-Law-Study-Plan-p2.txt"},
+    # PhD in Private Law: same layout and the same swapped columns; prints
+    # PRL702 as "702PRL" (twice)
+    "PhD-in-Private-Law-Study-Plan.pdf": {
+        1: "data/transcriptions/PhD-in-Private-Law-Study-Plan-p1.txt",
+        2: "data/transcriptions/PhD-in-Private-Law-Study-Plan-p2.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

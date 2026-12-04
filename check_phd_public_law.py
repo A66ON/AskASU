@@ -73,9 +73,15 @@ def deterministic():
     check("not less than 450" in brochure, "entry requirement: TOEFL 450")
 
     print("PRL701 (different prefix)")
+    # PRL701 is in BOTH law PhDs (the PhD in Private Law too), so a bare code
+    # question gets Public Law's description among the first few; naming the
+    # programme puts its own description and plan row first
     top = r.retrieve("What is PRL701?")[:3]
-    check(top and top[0]["source"].startswith(f"{PL}-Course-Descriptions") and "PRL 701 Research Seminar" in top[0]["text"],
-          "PRL701 -> its own description first")
+    check(any(c["source"].startswith(f"{PL}-Course-Descriptions") and "PRL 701 Research Seminar" in c["text"] for c in top),
+          "PRL701 (no programme named) -> Public Law's description in the top 3")
+    top = r.retrieve("What is PRL701 in the PhD in Public Law?")[:4]
+    check(top[0]["source"].startswith(f"{PL}-Course-Descriptions") and "PRL 701 Research Seminar" in top[0]["text"],
+          "PRL701 + PhD in Public Law -> its own description first")
     check(any(c["source"].startswith(f"{PL}-Study-Plan") and "PRL701" in c["text"] for c in top), "PRL701 -> its plan row")
     check(r.codes_named_by_title("Tell me about Research Seminar in Comparative Law") == {"PRL 701"},
           "named by title -> PRL 701")
@@ -90,11 +96,15 @@ def deterministic():
 
     print("Routing")
     check(r._detect_program_prefix("PhD in Public Law entry requirements")[0] == (PL,), "PhD + public law -> PhD in Public Law")
-    check(r._detect_program_prefix("Is there a PhD in law?")[0] == (PL,), "PhD + law -> PhD in Public Law")
+    check(set(r._detect_program_prefix("Is there a PhD in law?")[0]) == {PL, "PhD-in-Private-Law"},
+          "PhD + plain 'law' -> both law PhDs")
+    check(r._detect_program_prefix("PhD in Private Law entry requirements")[0] == ("PhD-in-Private-Law",),
+          "'private law' does NOT fall into the Public Law rule")
     check(r._detect_program_prefix("PhD in Accounting entry requirements")[0] == (ACC,), "PhD + accounting still -> Accounting")
     check(r._detect_program_prefix("What is Managerial Accounting in the PhD in Business Administration?")[0] == (BA,),
           "PhD + business administration still -> Business Administration")
-    check(set(r._detect_program_prefix("What PhD programmes does ASU offer?")[0]) == {ACC, BA, PL}, "bare PhD -> all three")
+    check({ACC, BA, PL} <= set(r._detect_program_prefix("What PhD programmes does ASU offer?")[0]),
+          "bare PhD -> all PhDs")
     check(r._detect_program_prefix("Bachelor in Law entry requirements")[0] == ("Bachelor-in-Law-AR",),
           "the Bachelor in Law still routes to itself")
     check(r._detect_program_prefix("LLB (Hons) Law fees")[0] == ("LLB-Hons-Law",), "the LLB still routes to itself")

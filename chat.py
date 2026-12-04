@@ -317,10 +317,12 @@ Human Resources track. Name the track in the topic and rewritten question ("Bach
 of Business Administration Business Analytics Track" / "... Human Resources Track") \
 when the student is asking about one. "Human Resources Management" on its own is also \
 a course (BA 231) in all three - asking about that course is not the same as asking \
-about the Human Resources track. ASU has three PhD programmes: the "PhD in Business \
-Administration", the "PhD in Accounting" and the "PhD in Public Law" (3-year doctoral \
-programmes, course codes like PBA701 / PAC713 / PPL741 / PRL701). A PhD / doctorate / \
-doctoral question is one of these - never rewrite it as a Bachelor or the LLB. Name the one the student means; if they don't say which, \
+about the Human Resources track. ASU has four PhD programmes: the "PhD in Business \
+Administration", the "PhD in Accounting", the "PhD in Public Law" and the "PhD in \
+Private Law" (3-year doctoral programmes, course codes like PBA701 / PAC713 / PPL741 / \
+PRL720; PRL701 is in both law PhDs). A PhD / doctorate / doctoral question is one of \
+these - never rewrite it as a Bachelor or the LLB. Never turn "public law" into \
+"private law" or the other way round; a PhD in law that names neither stays "PhD in law". Name the one the student means; if they don't say which, \
 keep "PhD" without guessing. Otherwise "Bachelor of Business Administration" means \
 the general programme.
 
@@ -337,7 +339,8 @@ topic once the conversation has established which one; use "Bachelor in Law" or 
 "LLB (Hons) Law" exactly. Only use "LLB (Hons) Law" if the student said LLB, \
 Hons/Honours law, or the English-taught law programme - otherwise "بكالوريوس القانون" or \
 "bachelor in/of law" means the "Bachelor in Law". A PhD / doctorate in law \
-(الدكتوراه في القانون العام) is the "PhD in Public Law" - neither of these two.
+is the "PhD in Public Law" (الدكتوراه في القانون العام) or the "PhD in Private Law" \
+(الدكتوراه في القانون الخاص) - neither of these two.
 
 ASU also has a "BA (Hons) Business Management" (taught in English, a Dual Award with \
 London South Bank University, module codes like ASU_6_SML). It is a different \
@@ -775,12 +778,13 @@ def ask(question, client, history=None, current_topic=""):
             "student named one of these programmes (in this question or earlier), answer for that "
             "programme only. Otherwise give its status in each programme."
         )
-    # Same for the PhD in Accounting and the PhD in Public Law (none of its
-    # three documents has a fee figure either).
+    # Same for the PhD in Accounting and both law PhDs (none of their
+    # documents has a fee figure either).
     if is_fee_question and re.search(r"\b(?:phd|ph\.d|doctorate|doctoral)\b", search_query, re.I):
         user_message += (
             "\n\nNote: the available documents contain no fee information for ASU's PhD programmes "
-            "(the PhD in Business Administration, the PhD in Accounting and the PhD in Public Law). "
+            "(the PhD in Business Administration, the PhD in Accounting, the PhD in Public Law and the "
+            "PhD in Private Law). "
             "The fee figures in the "
             "documents (e.g. 92.700 BD per credit hour, 144.200 BD per credit hour) are for Bachelor's "
             "and Master's programmes, not a PhD. Say that the PhD's fees are not in the available "

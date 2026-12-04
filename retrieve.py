@@ -696,6 +696,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "PHD-in-Business-Administration": "PhD in Business Administration",
     "PhD-in-Accounting": "PhD in Accounting",
     "PhD-in-Public-Law": "PhD in Public Law",
+    "PhD-in-Private-Law": "PhD in Private Law",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1168,19 +1169,21 @@ _PHD = r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)"
 # Which PhD a PhD question means: the one(s) whose subject it names, or ALL of
 # them if it names none. "accounting" counts only without "business
 # administration" ("Managerial Accounting in the PhD in Business
-# Administration" is that PhD). "law" alone means the PhD in Public Law (the
-# only law PhD so far - when the PhD in Private Law is added, "public law" /
-# "private law" should pick one and plain "law" both).
+# Administration" is that PhD). "public law" / "private law" pick one law
+# PhD (both if both are named); plain "law" naming neither means both law
+# PhDs. ("Private International Law" is a course title, not "private law".)
 _PHD_NAMED = {
     "PHD-in-Business-Administration": r"(?=.*\bbusiness\s+administration\b)",
     "PhD-in-Accounting": r"(?!.*\bbusiness\s+administration\b)(?=.*\baccounting\b)",
-    "PhD-in-Public-Law": r"(?=.*\blaw\b)",
+    "PhD-in-Public-Law": r"(?:(?=.*\bpublic\s+law\b)|(?=.*\blaw\b)(?!.*\bprivate\s+law\b))",
+    "PhD-in-Private-Law": r"(?:(?=.*\bprivate\s+law\b)|(?=.*\blaw\b)(?!.*\bpublic\s+law\b))",
 }
 _PHD_NONE_NAMED = r"(?!.*\bbusiness\s+administration\b)(?!.*\baccounting\b)(?!.*\blaw\b)"
 _PHD_SUBJECT = {prefix: f"(?:{named}|{_PHD_NONE_NAMED})" for prefix, named in _PHD_NAMED.items()}
 _PHD_PLAN_HEADER = {"PHD-in-Business-Administration": "PhD in Business Administration - Study Plan",
                     "PhD-in-Accounting": "PhD in Accounting - Study Plan",
-                    "PhD-in-Public-Law": "PhD in Public Law - Study Plan"}
+                    "PhD-in-Public-Law": "PhD in Public Law - Study Plan",
+                    "PhD-in-Private-Law": "PhD in Private Law - Study Plan"}
 for _prefix, _subject in _PHD_SUBJECT.items():
     _KEYWORD_GUARANTEED_PHRASES += [
         (re.compile(r"^" + _PHD + _subject +
@@ -1204,7 +1207,7 @@ def phd_course_status():
     from the two PhD plans' categorized tables ("Compulsory: PAC713 ...")."""
     status = {}
     names = {"PHD-in-Business-Administration": "PhD in Business Administration", "PhD-in-Accounting": "PhD in Accounting",
-             "PhD-in-Public-Law": "PhD in Public Law"}
+             "PhD-in-Public-Law": "PhD in Public Law", "PhD-in-Private-Law": "PhD in Private Law"}
     for doc in _document_texts():
         for prefix, name in names.items():
             if doc["source"].startswith(prefix + "-Study-Plan"):
@@ -1850,7 +1853,8 @@ _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting
 # The PhD in Public Law shares no codes with them (PPL / PRL), but uses the
 # same brochure / plan template ("12 Courses + Dissertation", "Preparatory
 # Course for Doctoral Dissertation"), so it is in the family too.
-_PHD_FAMILY_PREFIXES = ("PHD-in-Business-Administration", "PhD-in-Accounting", "PhD-in-Public-Law")
+_PHD_FAMILY_PREFIXES = ("PHD-in-Business-Administration", "PhD-in-Accounting", "PhD-in-Public-Law",
+                        "PhD-in-Private-Law")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
 #  promote). Checked in order, first match wins - so the LLB entry, whose

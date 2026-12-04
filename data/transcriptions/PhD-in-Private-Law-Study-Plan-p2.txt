@@ -1,0 +1,14 @@
+PhD in Private Law - Study Plan, Programme Elective Courses (9 Credit Hours).
+The student chooses 3 of these 9 courses, one for each elective slot in the schedule. Each line is one row: course code, course title (as the plan prints it), credit hours, prerequisite.
+Credit hours: 3 each (the printed "ASU Credit" column shows 10 and "NQF Level" 3 - the same swapped columns as the schedule; NQF Credit 12).
+
+Elective Program Courses (9 credit hours - the student chooses 3 of these 9 courses):
+Elective: PRL711 Advanced Studies in Sources of Obligation - 3 credit hours, no prerequisite
+Elective: PRL712 Advanced Studies in Provisions of Obligation - 3 credit hours, no prerequisite (the course description calls it "Advanced Studies in Rules of Obligation")
+Elective: PRL715 Advanced Studies in Insurance Contract - 3 credit hours, no prerequisite
+Elective: PRL716 Advanced Studies in Consumer Protection - 3 credit hours, no prerequisite
+Elective: PRL717 Advanced Studies in Private International Law - 3 credit hours, no prerequisite
+Elective: PRL721 Advanced Studies in Commercial Companies - 3 credit hours, no prerequisite
+Elective: PRL724 Advanced Studies in Investment Environment - 3 credit hours, no prerequisite (the course description says "the Investment Environment")
+Elective: PRL731 Advanced Studies in Commercial Arbitration - 3 credit hours, no prerequisite
+Elective: PRL732 Advanced Studies in Implementation Law - 3 credit hours, no prerequisite (the course description calls it "Advanced Studies in Execution Law")
