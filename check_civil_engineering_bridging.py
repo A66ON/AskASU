@@ -67,12 +67,15 @@ def live(runs=3):
     client = Groq(api_key=os.environ["GROQ_API_KEY"])
     print(f"Live model checks ({runs} runs each)")
     for question, words in (("What is ASU_5_AEM about?", ["advanced", "mathematics"]),
-                            ("What is ASU_6_PRJ about?", ["plan", "eight lectures"]),
+                            ("What is ASU_6_PRJ about?", ["plan", "report"]),
                             ("What is Theory of Structures about in the Civil Engineering Bridging programme?", ["stiffness"]),
                             ("ما هو محتوى مادة Foundations في برنامج الهندسة المدنية (التجسير)؟", ["الأساسات"])):
         for run in range(runs):
             answer = chat.ask(question, client)[0]
-            check(all(w.lower() in answer.lower() for w in words), f"real description: {question[:45]}... run {run + 1}")
+            # ASU_6_PRJ must not borrow Mechanical's "Project" (independent research, two semesters)
+            blended = "PRJ" in question and re.search(r"independent research|two semesters", answer, re.I) is not None
+            check(all(w.lower() in answer.lower() for w in words) and not blended,
+                  f"real description: {question[:45]}... run {run + 1}")
             if failures and failures[-1].startswith("real description"):
                 print("        answer was:", " ".join(answer.split()))
     for run in range(runs):

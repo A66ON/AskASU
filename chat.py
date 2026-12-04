@@ -304,7 +304,8 @@ engineering), use the topic "Bachelor of Computer Science Bridging Programme". I
 student mentions bridging together with civil engineering, the programme is the \
 "BEng (Hons) Civil Engineering (Bridging)" - a different, 2-year programme for diploma \
 holders; use that name. Likewise bridging together with mechanical engineering is the \
-"BEng (Hons) Mechanical Engineering (Bridging)". Otherwise "Bachelor of Computer \
+"BEng (Hons) Mechanical Engineering (Bridging)", and bridging together with \
+architectural engineering is the "BEng (Hons) Architectural Engineering (Bridging)". Otherwise "Bachelor of Computer \
 Science" means the general programme.
 
 Likewise the Bachelor of Business Administration has a Business Analytics track and a \
@@ -708,7 +709,8 @@ def ask(question, client, history=None, current_topic=""):
                                                 r"^(?![\s\S]*\bbridging\b)[\s\S]*\bcivil\s+engineering\b", 49),
                                                ("BEng (Hons) Mechanical Engineering",
                                                 r"^(?![\s\S]*\bbridging\b)[\s\S]*\bmechanical\s+engineering\b", 32),
-                                               ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", 49),
+                                               ("BEng (Hons) Architectural Engineering",
+                                                r"^(?![\s\S]*\bbridging\b)[\s\S]*\barchitectural\s+engineering\b", 49),
                                                ("BEng (Hons) Electrical and Electronic Engineering",
                                                 r"(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b", 32)):
         if is_count_question and re.search(trigger, search_query, re.I):
@@ -729,7 +731,7 @@ def ask(question, client, history=None, current_topic=""):
     # (Hons) Mechanical Engineering (Bridging).
     is_fee_question = re.search(r"\b(?:fees?|costs?|tuition|price|pay|scholarships?|how\s+much|expensive)\b",
                                 search_query, re.I)
-    for subject in ("Civil", "Mechanical"):
+    for subject in ("Civil", "Mechanical", "Architectural"):
         if is_fee_question and re.search(rf"\bbridging\b[\s\S]*\b{subject}\b|\b{subject}\b[\s\S]*\bbridging\b",
                                          search_query, re.I):
             user_message += (

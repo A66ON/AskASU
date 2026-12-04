@@ -60,7 +60,25 @@ TEXT_LAYER_PAGES = {
     "BEng-Hons-Electrical-and-Electronic-Engineering-Brochure.pdf": {1},
     "Civil-Engineering-Bridging01.pdf": {1},  # Civil Engineering (Bridging) brochure
     "Mechanical-Engineering-Bridging01.pdf": {1},  # Mechanical Engineering (Bridging) brochure
+    "Architectural-Engineering-Bridging01.pdf": {1},  # Architectural Engineering (Bridging) brochure
 }
+# Of the TEXT_LAYER_PAGES, those where "(cid:N)" tokens also sit at the start
+# of a REAL line ("(cid:3)(cid:41)... Language of Study Mode of Study Dr.
+# Rouya Hdeib" on the Architectural Bridging brochure): remove the tokens and
+# drop only lines that are left as letter fragments ("K th in e Kg g id ...").
+# Kept separate so the other brochures' existing chunks don't change.
+TEXT_LAYER_STRIP_CID = {
+    "Architectural-Engineering-Bridging01.pdf": {1},
+}
+
+def _strip_cid_line(line):
+    """The line without "(cid:N)" tokens, or None if what's left is fragments
+    (average word under 2.5 characters - the badge strip)."""
+    text = re.sub(r"\(cid:\d+\)", "", line).strip()
+    words = text.split()
+    if not words or sum(len(w) for w in words) / len(words) < 2.5:
+        return None
+    return " ".join(words)
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
 # codes ("LAWO21") and the LLB's level column, so 300 it is - with single-line
@@ -102,6 +120,17 @@ SOURCE_TEXT_CORRECTIONS = {
     "Civil-Engineering-Bridging-1-5-8.pdf": [
         ("ASU_5_HYDHydraulics", "ASU_5_HYD Hydraulics", "OCR dropped the space after the code"),
         ("ASU_6_CEM _Civil Engineering Materials", "ASU_6_CEM Civil Engineering Materials", "OCR read a stray '_'"),
+    ],
+    # BEng (Hons) Architectural Engineering (Bridging) descriptors: OCR ran
+    # codes into titles (checked on the page)
+    "Architectural-Engineering-Bridging03.pdf": [
+        ("ASU_5_SD1Structural Design 1", "ASU_5_SD1 Structural Design 1", "OCR dropped the space after the code"),
+        ("ASU_5_GT1Geotechnics1", "ASU_5_GT1 Geotechnics 1", "OCR dropped two spaces"),
+        ("ASU_5_SD2Structural Design 2", "ASU_5_SD2 Structural Design 2", "OCR dropped the space after the code"),
+        ("ASU_5 DA2Design Procedures", "ASU_5_DA2 Design Procedures", "OCR lost an underscore and a space"),
+        ("ASU_6_FECForensic", "ASU_6_FEC Forensic", "OCR dropped the space after the code"),
+        ("ASU_6_GT2Geotechnics2", "ASU_6_GT2 Geotechnics 2", "OCR dropped two spaces"),
+        ("Structural Designand Analysis", "Structural Design and Analysis", "OCR ran two words together (2 headings)"),
     ],
     "BEng-Hons-Architactural-Engineering-Brochure.pdf": [
         ("1. Architectural Engineer", "Career Paths\n1. Architectural Engineer",
@@ -253,6 +282,10 @@ TRANSCRIBED_PAGES = {
         2: "data/transcriptions/Civil-Engineering-Bridging-3-4-p2.txt"},
     # BEng (Hons) Mechanical Engineering (Bridging): same layout, 1 page
     "Mechanical-Engineering-Bridging-3.pdf": {1: "data/transcriptions/Mechanical-Engineering-Bridging-3.txt"},
+    # BEng (Hons) Architectural Engineering (Bridging): same layout, 2 pages
+    "Architectural-Engineering-Bridging02.pdf": {
+        1: "data/transcriptions/Architectural-Engineering-Bridging02-p1.txt",
+        2: "data/transcriptions/Architectural-Engineering-Bridging02-p2.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
@@ -334,6 +367,10 @@ def extract_pdf(filepath):
                     pages_data.append({"page": i + 1, "text": text})
                 continue
             text = page.extract_text()
+            if i + 1 in TEXT_LAYER_STRIP_CID.get(os.path.basename(filepath), set()):
+                lines = [_strip_cid_line(line) if "(cid:" in line else line for line in (text or "").splitlines()]
+                pages_data.append({"page": i + 1, "text": "\n".join(l for l in lines if l is not None)})
+                continue
             if i + 1 in TEXT_LAYER_PAGES.get(os.path.basename(filepath), set()):
                 text = "\n".join(line for line in (text or "").splitlines() if "(cid:" not in line)
                 pages_data.append({"page": i + 1, "text": text})
