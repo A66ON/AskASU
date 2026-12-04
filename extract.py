@@ -33,6 +33,16 @@ CELL_OCR_PAGES = {
     "Bachelor-of-Business-Administration-3-5.pdf": None,
     "Bachelor-in-Accounting-and-Finance02.pdf": None,
     "Bachelor-Computer-Science-Bridging-3-5.pdf": None,
+    "BA-Hons-Business-Managment-Study-Plan.pdf": None,  # [sic] "Managment" - ASU's filename
+}
+# Pages whose text layer EXISTS but is missing visible text, so the "under 50
+# characters -> OCR" fallback never fires: whole-page OCR replaces the text
+# layer. The BA (Hons) Business Management brochure's text layer drops aims
+# 1, 2, 4 and 5, half the programme summary and the "60% GPA" entry
+# requirement (those lines are drawn as images). Same {filename: pages or
+# None} shape as CELL_OCR_PAGES.
+FULL_OCR_PAGES = {
+    "BA-Hons-Business-Managment-Brochure.pdf": None,
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
@@ -50,6 +60,26 @@ ROW_TOLERANCE = 5   # points: images outside a table whose vertical centres are 
 # main() warns if a listed correction no longer matches anything (e.g. ASU
 # publishes a fixed PDF), so a stale entry can't fail silently.
 SOURCE_TEXT_CORRECTIONS = {
+    # BA (Hons) Business Management: OCR slips only (checked against the
+    # rendered page), not source errors. The source's OWN quirks are left
+    # alone: ASU_S_CSS listed twice (Semester 2 and Summer) and ASU_S_BCH
+    # used for both Bahrain Civilisation and Arabic Language (0 credits).
+    "BA-Hons-Business-Managment-Study-Plan.pdf": [
+        ("ASU_S POS", "ASU_S_POS", "OCR lost the underscore"),
+        ("ASU_S POA", "ASU_S_POA", "OCR lost the underscore"),
+        ("ASU_4_ PDP.", "ASU_4_PDP", "OCR split the code and read a cell border as '.'"),
+        ("Speakers - Ss", "Speakers 0 S", "the credits cell shows 0; OCR read '-'"),
+        (" Ss ", " S ", "OCR read the level 'S' as 'Ss'"),
+    ],
+    "BA-Hons-Business-Managment-Brochure.pdf": [
+        # white-on-blue section banners that OCR doesn't read; without them
+        # nothing on the page says these are career paths / entry requirements
+        ("1. Business Analyst", "Career Paths\n1. Business Analyst", "OCR dropped the 'Career Paths' banner"),
+        ("Foundation Level / Year 1:", "Entry Requirements\nFoundation Level / Year 1:",
+         "OCR dropped the 'Entry Requirements' banner"),
+        ("HumanResourcesManager", "Human Resources Manager", "OCR ran the words together"),
+        ("3 A-levels —- CCC", "3 A-levels - CCC", "OCR read the dash as '—-'"),
+    ],
     "Bachelor-of-Business-Administration-6-15.pdf": [
         ("BABA465 - E-Business", "BA465 - E-Business",
          "typo in the course-description heading; the study plan lists BA465 E-Business. "
@@ -217,6 +247,12 @@ def extract_pdf(filepath):
                 continue
             if cell_pages is None or (cell_pages and i + 1 in cell_pages):
                 text = ocr_page_by_cells(page)
+                if text:
+                    pages_data.append({"page": i + 1, "text": text})
+                continue
+            full_ocr = FULL_OCR_PAGES.get(os.path.basename(filepath), False)
+            if full_ocr is None or (full_ocr and i + 1 in full_ocr):
+                text = ocr_page(page)
                 if text:
                     pages_data.append({"page": i + 1, "text": text})
                 continue

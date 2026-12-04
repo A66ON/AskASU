@@ -684,6 +684,8 @@ _PROGRAM_LABEL_OVERRIDES = {
     # the LLB's -Brochure / -Study-Plan / -Descriptors files (which replaced
     # the single LLB-Hons-Law-.pdf) keep that file's label
     "LLB-Hons-Law": "LLB Hons Law",
+    # -Brochure / -Study-Plan; "Managment" [sic] is ASU's own filename spelling
+    "BA-Hons-Business-Managment": "BA Hons Business Management",
 }
 
 
@@ -959,9 +961,41 @@ _KEYWORD_GUARANTEED_PHRASES = [
     # the study-plan chunks - matched by the LLB module codes ("ASU_6_LAN"),
     # which only the study plan prints. (Matching its column header instead
     # caught only the first of its two chunks, so Levels 5-6 were missing.)
+    # Restricted to the LLB's own files: the BA (Hons) Business Management
+    # plan uses the same ASU_n_XXX module codes, and "BA (Hons) Business
+    # Management" also says "hons".
     (
-        re.compile(r"(?=.*\b(?:llb|hons)\b)(?=.*\b(?:levels?|years?|modules|study\s+plan|foundation)\b)", re.I),
+        re.compile(r"^(?!.*\bbusiness\s+management\b)(?=.*\b(?:llb|hons)\b)"
+                   r"(?=.*\b(?:levels?|years?|modules|study\s+plan|foundation)\b)", re.I),
         re.compile(r"\bASU[ _]?[S456][ _]+[A-Z0-9]{3}\b"),
+        "LLB-Hons-Law",
+    ),
+    # Same layout for BA (Hons) Business Management (by Level, no
+    # "Year N - First Semester" headers, so no semester reference is built).
+    (
+        re.compile(r"(?=.*\bbusiness\s+management\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer)\b)", re.I),
+        re.compile(r"\bASU[ _]?[S456][ _]+[A-Z0-9]{3}\b"),
+        "BA-Hons-Business-Managment",
+    ),
+    # "How much does the BA Business Management programme cost?" retrieved
+    # the fee table's neighbouring chunks (MIS, Master CS) but not the one
+    # holding Business Management's rows, and the model either said "not in
+    # the material" or multiplied MIS's 92.7 BD by 147 (1 of 3 runs).
+    (
+        re.compile(r"(?=.*\bbusiness\s+management\b)"
+                   r"(?=.*\b(?:fees?|costs?|tuition|price|pay|paying|scholarships?|how\s+much|expensive)\b)", re.I),
+        re.compile(r"BA \(Hons\) Business Management - "),
+        "All-Programmes-Taught-in-English2",
+    ),
+    # The brochure's Career Paths list (page 2, shared with the entry
+    # requirements) didn't make top_k for a careers question, and the model
+    # made up a list from the programme's aims (3 of 3 runs).
+    (
+        re.compile(r"(?=.*\bbusiness\s+management\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "BA-Hons-Business-Managment",
     ),
 ]
 
@@ -970,16 +1004,140 @@ def keyword_guaranteed_matches(question, chunks=None):
     """Like exact_code_matches(), but for the policy phrases in
     _KEYWORD_GUARANTEED_PHRASES: when the question's trigger keyword is
     present, force-include every chunk containing the paired phrase,
-    regardless of how semantic search would have ranked it."""
+    regardless of how semantic search would have ranked it. An entry's
+    optional third element limits it to sources starting with that prefix."""
     chunks = chunks if chunks is not None else load_all_chunks()
     matches = []
-    for trigger, phrase in _KEYWORD_GUARANTEED_PHRASES:
+    for trigger, phrase, *source_prefix in _KEYWORD_GUARANTEED_PHRASES:
         if not trigger.search(question):
             continue
         for chunk in chunks:
+            if source_prefix and not chunk["source"].startswith(source_prefix[0]):
+                continue
             if phrase.search(chunk["text"]):
                 matches.append(chunk)
     return matches
+
+
+# LSBU Dual Award module codes: "ASU_6_SML" (level S/4/5/6 + three letters).
+# CODE_PATTERN ("CSC 437") doesn't match them, so a question giving one of
+# these codes got no exact match - and no "not described" note.
+ASU_MODULE_CODE = re.compile(r"\bASU[ _]?([S456])[ _]+([A-Z0-9]{3})\b", re.I)
+_ASU_PLAN_ROW = re.compile(
+    r"ASU[ _]?([S456])[ _]+([A-Z0-9]{3})\.?[ \t]+([A-Za-z][^\n]*?)[ \t]+(?:\d+|-)[ \t]+(?:S|4|5|6)\b")
+BM_PREFIX = "BA-Hons-Business-Managment"
+_asu_modules_cache = None
+
+
+def _asu_code(level, letters):
+    return f"ASU_{level.upper()}_{letters.upper()}"
+
+
+def asu_modules_by_programme():
+    """{source prefix: {module code: title}} read from the LLB and BA (Hons)
+    Business Management study plans."""
+    global _asu_modules_cache
+    if _asu_modules_cache is None:
+        modules = {}
+        for doc in _document_texts():
+            for prefix in ("LLB-Hons-Law", BM_PREFIX):
+                if doc["source"].startswith(prefix) and "Study-Plan" in doc["source"]:
+                    for m in _ASU_PLAN_ROW.finditer(doc["text"]):
+                        modules.setdefault(prefix, {}).setdefault(_asu_code(m.group(1), m.group(2)), m.group(3).strip())
+        _asu_modules_cache = modules
+    return _asu_modules_cache
+
+
+def business_management_modules():
+    """The BA (Hons) Business Management study plan as a list of
+    {year, semester, code, title, credits, level, type}, one per row.
+
+    The OCR'd plan prints Semester 1 and Semester 2 side by side on one line
+    ("ASU_6_SML Strategic ... 20 6 ASU_6_IOD Individual ... 20 6 Core"), and
+    the model mis-paired them: ASU_6_SML was placed in "the first year" and
+    called "a level-20 module worth six credit hours", ASU_5_MBI in "the
+    fifth year". Rows with two modules: left = Semester 1, right = Semester
+    2. Rows with one module marked "HEC Req." are the Year 1 Summer term."""
+    for doc in _document_texts():
+        if doc["source"].startswith(BM_PREFIX) and "Study-Plan" in doc["source"]:
+            text = doc["text"]
+            break
+    else:
+        return []
+    rows, year = [], None
+    for line in text.splitlines():
+        lead = re.match(r"^[ \t]*([1-4])[ \t]+ASU", line)
+        if lead:
+            year = int(lead.group(1))
+        found = list(_ASU_PLAN_ROW.finditer(line))
+        if not found or year is None:
+            continue
+        summer = len(found) == 1 and re.search(r"HEC\s+Req", line, re.I)
+        for position, m in enumerate(found):
+            credits_level = re.match(r"[ \t]+(\d+|-)[ \t]+(S|4|5|6)\b", line[m.end(3):])
+            rows.append({
+                "year": year,
+                "semester": "Summer" if summer else ("Semester 1", "Semester 2")[min(position, 1)],
+                "code": _asu_code(m.group(1), m.group(2)),
+                "title": m.group(3).strip(),
+                "credits": credits_level.group(1) if credits_level else "?",
+                "level": credits_level.group(2) if credits_level else "?",
+                "type": "HEC requirement" if summer else "Core",
+            })
+    return rows
+
+
+def business_management_plan_reference():
+    """One line per module, for the model's context."""
+    order = {"Semester 1": 0, "Semester 2": 1, "Summer": 2}
+    rows = sorted(business_management_modules(), key=lambda r: (r["year"], order[r["semester"]]))
+    if not rows:
+        return ""
+    lines = [f"  Year {r['year']}, {r['semester']}: {r['code']} {r['title']} - {r['credits']} credits, "
+             f"Level {r['level']}, {r['type']}" for r in rows]
+    # Asked for entry requirements, the model read "Direct Entry to Level 4"
+    # as "the fourth year" - the plan itself puts Level 4 in Year 2.
+    levels = {}
+    for r in rows:
+        levels.setdefault(r["level"], set()).add(r["year"])
+    lines.append("  Levels by year in this plan: " + "; ".join(
+        f"Level {level} = Year {'/'.join(map(str, sorted(years)))}" for level, years in levels.items()))
+    return (
+        "BA (Hons) Business Management study plan reference (read from the official study plan, "
+        f"{len(rows)} rows, one module per line; 'credits' are the plan's own Credits column, UK CATS "
+        "credits (480 in total - the Student Handbook lists the LSBU programmes at 480 CATS); the "
+        "brochure's 147 total is in credit hours, a different unit, so don't call these credit hours; "
+        "ASU_S_CSS and ASU_S_BCH appear twice because the source lists them twice):\n" + "\n".join(lines)
+    )
+
+
+def asu_code_matches(question, chunks=None):
+    """Chunks that print an ASU_n_XXX module code given in the question."""
+    codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
+    if not codes:
+        return []
+    chunks = chunks if chunks is not None else load_all_chunks()
+    return [c for c in chunks
+            if codes & {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(c["text"])}]
+
+
+def undescribed_business_management_modules(question, programme_text=""):
+    """BA (Hons) Business Management modules the question asks about, as
+    [(code, title)]. ASU never published module descriptors for this
+    programme, so the corpus has only each module's title, code, level and
+    credits. Excluded: the foundation modules it shares with the LLB (same
+    code, e.g. ASU_S_IEN Intermediate English), which the LLB descriptors do
+    describe. A module counts as asked about if its code is in the question,
+    or its title is and the question/topic names Business Management."""
+    modules = asu_modules_by_programme()
+    bm = modules.get(BM_PREFIX, {})
+    llb = modules.get("LLB-Hons-Law", {})
+    own = {code: title for code, title in bm.items() if code not in llb}
+    asked = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)} & set(own)
+    if re.search(r"\bbusiness\s+management\b", f"{question} {programme_text}", re.I):
+        q = f" {_title_key(question)} "
+        asked |= {code for code, title in own.items() if f" {_title_key(title)} " in q}
+    return [(code, own[code]) for code in sorted(asked)]
 
 
 # ASU has more than one program sharing a short name - notably a Bachelor's AND a
@@ -1013,7 +1171,11 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # Business Administration and its Business Analytics track share most of
 # their codes - including BA 344, which is Supply Chain Management in both
 # but ALSO the track plan's (mis)code for Database Systems.
-_BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track")
+# The English-taught BA (Hons) Business Management (LSBU Dual Award) is in the
+# same family: different programme, same subject area, overlapping course
+# titles ("Principles of Management" is BA101 in the Arabic-taught ones).
+_BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track",
+                             "BA-Hons-Business-Managment")
 # The English-taught Bachelor in Accounting and Finance (ACF codes) and the
 # Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
@@ -1046,6 +1208,10 @@ _PROGRAM_FAMILIES = [
      "Bachelor-Computer-Science", _CS_FAMILY_PREFIXES, False),
     (("master of computer science", "master computer science", "master in computer science"),
      "Master-Computer-Science", _CS_FAMILY_PREFIXES, False),
+    # must come before the LLB entry: "BA (Hons) Business Management" also
+    # says "hons", and the first match picks the family
+    (("business management",),
+     "BA-Hons-Business-Managment", _BUSINESS_FAMILY_PREFIXES, True),
     (("llb", "hons"),
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),
@@ -1210,7 +1376,7 @@ def retrieve(question, top_k=5):
     """Combined retrieval: exact course-code matches first, then
     keyword-guaranteed policy phrases, then semantic matches, de-duplicated
     by (source, page, text)."""
-    exact = exact_code_matches(question)
+    exact = exact_code_matches(question) + asu_code_matches(question)
     keyword_guaranteed = keyword_guaranteed_matches(question)
     semantic = semantic_matches(question, top_k=top_k)
 

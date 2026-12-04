@@ -16,6 +16,9 @@ from groq import Groq
 from retrieve import (
     CODE_PATTERN,
     described_codes,
+    undescribed_business_management_modules,
+    business_management_plan_reference,
+    BM_PREFIX,
     retrieve,
     get_relevant_glossary,
     get_relevant_prereqs,
@@ -314,8 +317,14 @@ Arabic, course codes like LAW 111 / NLAW 221) and the "LLB (Hons) Law" (taught i
 English, module codes like ASU_4_LOC). Never write just "Law" or "law degree" as the \
 topic once the conversation has established which one; use "Bachelor in Law" or \
 "LLB (Hons) Law" exactly. Only use "LLB (Hons) Law" if the student said LLB, \
-Hons/Honours, or the English-taught programme - otherwise "بكالوريوس القانون" or \
+Hons/Honours law, or the English-taught law programme - otherwise "بكالوريوس القانون" or \
 "bachelor in/of law" means the "Bachelor in Law".
+
+ASU also has a "BA (Hons) Business Management" (taught in English, a Dual Award with \
+London South Bank University, module codes like ASU_6_SML). It is a different \
+programme from the "Bachelor of Business Administration". Use "BA (Hons) Business \
+Management" when the student says business management; "Hons" together with \
+business management never means the LLB.
 
 Always write both the TOPIC and the QUESTION in English, even when the student \
 wrote in Arabic or another language - translate faithfully, without adding or \
@@ -576,6 +585,15 @@ def ask(question, client, history=None, current_topic=""):
         **get_semester_plan_for_text(search_query),
     }
     context = build_context(chunks, glossary, prereqs, semester_plans)
+    # The BA (Hons) Business Management plan has no "Year N - First Semester"
+    # headers (it's laid out by Level, two semesters per line), so it gets its
+    # own one-module-per-line reference whenever its study plan or one of its
+    # modules is in play. Not for every question naming the programme: with
+    # the 29-line list attached, an entry-requirements answer left out the
+    # "Direct Entry to Level 4" route in 3 of 4 runs.
+    bm_modules = undescribed_business_management_modules(retrieval_question, programme_text=search_query)
+    if bm_modules or any(c["source"].startswith(BM_PREFIX + "-Study-Plan") for c in chunks[:MAX_CONTEXT_CHUNKS]):
+        context += "\n\n---\n\n" + business_management_plan_reference()
     user_message = f"Context:\n\n{context}\n\nQuestion: {question}"
     # A course the question asks about whose prerequisite differs between
     # programmes gets a reminder right after the question. Only having it in
@@ -605,6 +623,33 @@ def ask(question, client, history=None, current_topic=""):
             "only what the context shows (its title, prerequisite and place in the study plan). If "
             "asked what the course covers, say that its content isn't described in the available "
             "material; do not infer it from the title or from other courses."
+        )
+    # Same risk, whole programme: ASU never published module descriptors for
+    # the BA (Hons) Business Management, so the documents give each module's
+    # title, code, level and credits only. Its codes (ASU_6_SML) aren't
+    # CODE_PATTERN codes, so they need their own check.
+    # Asked "What are the entry requirements for Business Management?", the
+    # model gave only the Foundation / Year 1 route in 5 of 9 runs and called
+    # Level 4 "the fourth year" in 2 - the brochure lists two routes, and the
+    # study plan puts Level 4 in Year 2.
+    if (re.search(r"\bbusiness\s+management\b", search_query, re.I)
+            and re.search(r"\b(entry|admission|admit|requirements?|eligib\w*|apply|ielts|a-levels?|ib|cbse)\b", search_query, re.I)):
+        user_message += (
+            "\n\nNote: the BA (Hons) Business Management brochure gives two entry routes - "
+            "'Foundation Level / Year 1' and 'Direct Entry to Level 4' - each with its own "
+            "requirements. If asked about entry requirements, give both. In this programme's study "
+            "plan Level 4 is Year 2 (Year 1 is the Foundation year, Level S), not the fourth year."
+        )
+    if bm_modules:
+        names = ", ".join(f"{code} ({title})" for code, title in bm_modules)
+        user_message += (
+            f"\n\nNote: {names} is a module of the BA (Hons) Business Management. ASU has not "
+            "published module descriptions for this programme - the documents give only each "
+            "module's title, code, level, credits and place in the study plan. If asked what "
+            "the module is about or covers, say clearly that its content is not described in "
+            "the available material (you may give its code, level, credits and year/semester). "
+            "Do not infer its content from its title, from the programme brochure's general "
+            "aims, or from similarly named courses in other programmes."
         )
 
     # include recent conversation turns so the model keeps track of what's
