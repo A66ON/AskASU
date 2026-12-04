@@ -698,6 +698,8 @@ _PROGRAM_LABEL_OVERRIDES = {
     "PhD-in-Public-Law": "PhD in Public Law",
     "PhD-in-Private-Law": "PhD in Private Law",
     "PhD-Programme-Fees": "PhD Programme Fees",
+    # the Bridging Programme's own fee page - same label as its other files
+    "Bachelor-Computer-Science-Bridging-Fees": "Bachelor Computer Science Bridging",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1422,6 +1424,23 @@ _PROGRAMME_FEES = [
 ]
 
 
+# (label, trigger, fee-page source, line prefix, parent label in
+#  _PROGRAMME_FEES, "don't use" note). Before these pages were ingested the
+# tracks answered with the Bachelor of Business Administration's Handbook
+# rate and CS Bridging with the general CS programme's 2,781 BD/year
+# (check_all_fees.py).
+_OWN_FEE_DOCUMENTS = [
+    ("Business Analytics Track", r"\bbusiness\s+analytics\b|\banalytics\s+track\b",
+     "Business-Analytics-Track-Fees", "Business Analytics Track - ", "Bachelor of Business Administration", None),
+    ("Human Resources Track", r"\bhuman\s+resources?\s+(?:management\s+)?track\b|\bhr\s+track\b|\btrack\s+in\s+human\s+resources\b",
+     "Human-Resources-Track-Fees", "Human Resources Track - ", "Bachelor of Business Administration", None),
+    ("Computer Science Bridging Programme",
+     r"^(?!.*\b(?:engineering|civil|mechanical|architectural|electric\w*)\b).*\bbridging\b",
+     "Bachelor-Computer-Science-Bridging-Fees", "Computer Science Bridging Programme - ", "Bachelor in Computer Science",
+     "the general 4-year Bachelor in Computer Science - its 2,781 BD per year and its scholarship totals "
+     "(2,363.85 / 2,572.425 BD) belong to that programme"),
+]
+
 _PHD_QUESTION = re.compile(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", re.I)
 _PHD_NAMES = {"PHD-in-Business-Administration": "PhD in Business Administration", "PhD-in-Accounting": "PhD in Accounting",
               "PhD-in-Public-Law": "PhD in Public Law", "PhD-in-Private-Law": "PhD in Private Law"}
@@ -1469,8 +1488,18 @@ def programme_fee_lines(text):
     fee_text = next((d["text"] for d in _document_texts() if d["source"].startswith("All-Programmes-Taught-in-English")), "")
     handbook = next((d["text"] for d in _document_texts() if d["source"].startswith("Student-Handbook")), "")
     found = []
+    # programmes with their OWN fee page (tracks, CS Bridging): its lines, and
+    # not the parent programme's
+    skip_parents = set()
+    for label, trigger, source, line_prefix, parent, not_from in _OWN_FEE_DOCUMENTS:
+        if re.search(trigger, text, re.I):
+            own = next((d["text"] for d in _document_texts() if d["source"].startswith(source)), "")
+            lines = [f"{label} fee page: {line.strip()}" for line in own.splitlines() if line.startswith(line_prefix)]
+            if lines:
+                found.append((label, lines, True, not_from))
+                skip_parents.add(parent)
     for label, trigger, table_name, handbook_name, not_from in _PROGRAMME_FEES:
-        if not re.search(trigger, text, re.I):
+        if label in skip_parents or not re.search(trigger, text, re.I):
             continue
         lines = []
         if table_name:

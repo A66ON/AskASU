@@ -136,9 +136,10 @@ def general_figures():
 P = []
 
 
-def programme(name, status, table=None, handbook=None, admin=None, docs=None, required=(), parent=None, question=None):
+def programme(name, status, table=None, handbook=None, admin=None, docs=None, required=(), parent=None, question=None,
+              fee_doc=None, forbidden=()):
     P.append(dict(name=name, status=status, table=table, handbook=handbook, admin=admin, docs=docs,
-                  required=list(required), parent=parent,
+                  required=list(required), parent=parent, fee_doc=fee_doc, forbidden=list(forbidden),
                   question=question or f"How much does the {name} cost?"))
 
 
@@ -177,26 +178,28 @@ for name, handbook, admin, docs in (
         ("Bachelor of Business Administration", "Bachelor’s Degree in Business Administration", "Bachelor in Business Administration",
          "Bachelor-of-Business-Administration")):
     programme(name, "unchecked", None, handbook, admin, docs)
-programme("Business Analytics track of the Bachelor of Business Administration", "unchecked", docs="Business-Analytics-Track",
-          parent="Bachelor of Business Administration")
-programme("Human Resources track of the Bachelor of Business Administration", "unchecked", docs="Human-Resources-Track",
-          parent="Bachelor of Business Administration")
+# their own Fees tabs (website screenshots, transcribed 2026-12-05) - the
+# figures equal the parent's general rate, but must come from these pages
+programme("Business Analytics track of the Bachelor of Business Administration", "confirmed", docs="Business-Analytics-Track",
+          parent="Bachelor of Business Administration", fee_doc="Business-Analytics-Track-Fees", required=["2781"])
+programme("Human Resources track of the Bachelor of Business Administration", "confirmed", docs="Human-Resources-Track",
+          parent="Bachelor of Business Administration", fee_doc="Human-Resources-Track-Fees", required=["2781"])
 programme("BS Computer Science Cyber Security track", "unchecked", docs="BS-CS-cyber-security-track",
           parent="Bachelor in Computer Science")
 programme("BS Computer Science AI track", "unchecked", docs="BS-in-Computer-science-AI-track", parent="Bachelor in Computer Science")
-programme("Computer Science Bridging Programme", "unchecked", docs="Bachelor-Computer-Science-Bridging",
-          parent="Bachelor in Computer Science")
+# its own, different table: 3,059.1 BD per year for Years 3 and 4 - the
+# general programme's 2,781 BD per year (quoted before the page was
+# ingested) must not appear
+programme("Computer Science Bridging Programme", "confirmed", docs="Bachelor-Computer-Science-Bridging",
+          parent="Bachelor in Computer Science", fee_doc="Bachelor-Computer-Science-Bridging-Fees",
+          required=["3059.1"], forbidden=["2781"])
 
 # Findings reported to Omar 2026-12-04 (bucket 3) - printed as KNOWN, not
 # failed. (programme, kind) -> what it is. Remove once fixed.
+# (The Business Analytics / Human Resources tracks and CS Bridging were here
+# - quoting their parent programme's figures - until their own fee pages
+# were ingested on 2026-12-05; now enforced as "confirmed".)
 KNOWN_FINDINGS = {
-    ("Business Analytics track of the Bachelor of Business Administration", "PARENT"):
-        "no fee document names the track; the answer gives the Bachelor of Business Administration's 92.7 BD / 135 h as its own",
-    ("Human Resources track of the Bachelor of Business Administration", "PARENT"):
-        "no fee document names the track; the answer gives the Bachelor of Business Administration's 92.7 BD / 135 h as its own",
-    ("Computer Science Bridging Programme", "PARENT"):
-        "no fee document names CS Bridging; the answer applies the general CS 92.7 BD rate and 2,781 BD/year "
-        "(once also computed 92.7 x 63 = 5834.1 BD, caught by the invented-amount check)",
     ("Bachelor in Computer Science", "UNIT"):
         "the 15% scholarship written as '15 BD' (model slip, intermittent)",
 }
@@ -208,6 +211,8 @@ def own_figures(p, with_docs=True):
         lines += [l for l in fee_table_lines() if re.search(p["table"], l) and not l.startswith("Notes")]
     if p["name"].startswith("PhD"):
         lines += [l for l in _doc("PhD-Programme-Fees").splitlines() if l.startswith(p["name"] + " - ")]
+    if p["fee_doc"]:
+        lines += [l for l in _doc(p["fee_doc"]).splitlines() if " - " in l and not l.startswith("Note")]
     rows, dual = handbook_rows()
     own = figures("\n".join(lines))
     for name, a, b in rows:
@@ -274,11 +279,24 @@ def deterministic():
             check(fee_hours and fee_hours <= own_docs,
                   f"{p['name']}: fee documents' credit hours {sorted(fee_hours)} are in its own documents")
 
+    print("Own fee pages (website transcriptions): arithmetic")
+    for track in ("Business-Analytics-Track-Fees", "Human-Resources-Track-Fees"):
+        f = figures(_doc(track))
+        check({"92.7", "1390.5", "2781"} <= f["bd"] and round(92.7 * 15, 2) == 1390.5 and 1390.5 * 2 == 2781
+              and {"30", "15"} <= f["pct"], f"{track}: 92.7 x 15 = 1,390.5 per semester, x 2 = 2,781; 30% / 15% tiers")
+    check(figures(_doc("Business-Analytics-Track-Fees"))["bd"] == figures(_doc("Human-Resources-Track-Fees"))["bd"],
+          "the two tracks' pages have identical figures")
+    f = figures(_doc("Bachelor-Computer-Science-Bridging-Fees"))
+    check({"3059.1", "278.1", "236.39", "194.7", "834.3"} <= f["bd"] and "2781" not in f["bd"]
+          and round(33 * 92.7, 2) == 3059.1 and round(3 * 92.7, 2) == 278.1 and round(9 * 92.7, 2) == 834.3
+          and round(278.1 * 0.85, 2) == 236.39 and round(278.1 * 0.7, 1) == 194.7,
+          "CS Bridging: 33 x 92.7 = 3,059.1; 3 x 92.7 = 278.1 (-15% = 236.39, -30% = 194.7); 9 x 92.7 = 834.3; no 2,781")
+
     print("Every programme has a fee source (or is expected not to)")
     for p in P:
         own = own_figures(p)
         has = bool(own["bd"])
-        if p["status"] == "not documented" or p["parent"]:
+        if p["status"] == "not documented" or (p["parent"] and not p["fee_doc"]):
             check(not has, f"{p['name']}: no fee figures of its own (status: {p['status']}"
                   + (f", parent {p['parent']}" if p["parent"] else "") + ")")
         else:
@@ -365,6 +383,9 @@ def live(runs=2):
             bad = classify(p, answer)
             digits = re.sub(r"[\s,   ]", "", answer.translate(_ARABIC_DIGITS)).replace("92.700", "92.7")
             missing = [f for f in p["required"] if f not in digits]
+            for f in p["forbidden"]:
+                if f in figures(answer)["bd"]:
+                    bad.append(("FORBIDDEN", f"{f} bd (the parent programme's figure)"))
             says_none = NOT_DOCUMENTED.search(answer) is not None
             if p["status"] == "not documented" and not says_none:
                 bad.append(("NOT-SAID", "doesn't say the fees aren't documented"))

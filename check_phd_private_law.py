@@ -140,7 +140,9 @@ def live(runs=3):
         lambda a: "PRL" in a.replace(" ", "").upper() and re.search(r"execution|enforcement", a, re.I) is not None,
         "course by description title -> PRL732")
     ask("What is PRL701 in the PhD in Private Law?",
-        lambda a: "comparative" in a.lower() and "private law" in a.lower(), "PRL701 in Private Law")
+        # a bare one-liner ("PRL 701 is the Research Seminar in Comparative
+        # Law.") is right too - same allowance as check_phd_public_law.py
+        lambda a: "comparative" in a.lower() and "insurance" not in a.lower(), "PRL701 in Private Law")
 
 
 if __name__ == "__main__":

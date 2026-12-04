@@ -692,6 +692,17 @@ def ocr_page_by_cells(page):
 # {source name as cited: transcription file}
 STANDALONE_TRANSCRIPTIONS = {
     "PhD-Programme-Fees-ASU-Website.txt": "data/transcriptions/PhD-Programme-Fees-ASU-Website.txt",
+    # The two Business Administration tracks and the CS Bridging Programme
+    # each have their own Fees tab (Omar's screenshots, 2026-12-05); the fee
+    # table / Handbook / ADMIN-17 name only their parent programmes, so the
+    # bot had been quoting the parent's figures as theirs. Checked: 92.7 x 15
+    # = 1,390.5 per semester, x 2 = 2,781; 278.1 = 3 x 92.7 (236.39 / 194.7
+    # are 278.1 less 15% / 30%, rounded as printed); 33 x 92.7 = 3,059.1;
+    # 9 x 92.7 = 834.3.
+    "Business-Analytics-Track-Fees-ASU-Website.txt": "data/transcriptions/Business-Analytics-Track-Fees-ASU-Website.txt",
+    "Human-Resources-Track-Fees-ASU-Website.txt": "data/transcriptions/Human-Resources-Track-Fees-ASU-Website.txt",
+    "Bachelor-Computer-Science-Bridging-Fees-ASU-Website.txt":
+        "data/transcriptions/Bachelor-Computer-Science-Bridging-Fees-ASU-Website.txt",
 }
 
 
