@@ -689,6 +689,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "BEng-Hons-Civil-Engineering": "BEng Hons Civil Engineering",
     "BEng-Hons-Mechanical-Engineering": "BEng Hons Mechanical Engineering",
     "BEng-Hons-Architactural-Engineering": "BEng Hons Architectural Engineering",
+    "BEng-Hons-Electrical-and-Electronic-Engineering": "BEng Hons Electrical and Electronic Engineering",
 }
 
 
@@ -1041,6 +1042,19 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"Career Paths"),
         "BEng-Hons-Architactural-Engineering",
     ),
+    # and BEng (Hons) Electrical and Electronic Engineering
+    (
+        re.compile(r"(?=.*(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer|cats|internship)\b)", re.I),
+        re.compile(r"\bASU_[S456]_[A-Z0-9]{3}\b"),
+        "BEng-Hons-Electrical-and-Electronic-Engineering-Study-Plan",
+    ),
+    (
+        re.compile(r"(?=.*(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "BEng-Hons-Electrical-and-Electronic-Engineering",
+    ),
 ]
 
 
@@ -1184,7 +1198,8 @@ def dual_award_fee_rows(text):
     names = []
     if re.search(r"\bbusiness\s+management\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES[BM_PREFIX])
-    if re.search(r"\b(?:civil|mechanical|architectural)\s+engineering\b", text, re.I):
+    if re.search(r"\b(?:civil|mechanical|architectural)\s+engineering\b"
+                 r"|(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES["BEng-Hons-Civil-Engineering"])  # one shared set of BEng rows
     # "hons" also appears in "BA (Hons) Business Management" and "BEng (Hons)"
     other_hons = re.sub(r"\b(?:ba|beng)\s*\(?hon(?:ou?r)?s\)?", " ", text, flags=re.I)
@@ -1269,7 +1284,7 @@ def programme_fee_lines(text):
 
 def asu_codes_named_by_title(question):
     """ASU_n_XXX codes of modules the question names by TITLE, when it also
-    names the programme (BA (Hons) Business Management, either BEng).
+    names the programme (BA (Hons) Business Management, a BEng).
     Asked "What is Introduction to Mechanical Engineering about in the BEng
     Mechanical Engineering?", retrieval missed the descriptor page and the
     model said the description wasn't there (3 of 3); same for "Engineering
@@ -1279,10 +1294,10 @@ def asu_codes_named_by_title(question):
     q = f" {_title_key(question)} "
     titles = {}
     for trigger, modules in ((r"\bbusiness\s+management\b", asu_modules_by_programme().get(BM_PREFIX, {})),
-                             (r"\bcivil\s+engineering\b", civil_engineering_modules()),
-                             (r"\bmechanical\s+engineering\b",
-                              {**described_asu_modules(), **mechanical_engineering_modules()}),
-                             (r"\barchitectural\s+engineering\b", architectural_engineering_modules())):
+                             (CE_TRIGGER, civil_engineering_modules()),
+                             (ME_TRIGGER, {**described_asu_modules(), **mechanical_engineering_modules()}),
+                             (AE_TRIGGER, architectural_engineering_modules()),
+                             (EE_TRIGGER, {**described_asu_modules(), **electrical_engineering_modules()})):
         if re.search(trigger, question, re.I):
             for code, title in modules.items():
                 key = _title_key(title.split(" Or ")[0])
@@ -1308,16 +1323,26 @@ def asu_code_matches(question, chunks=None):
 CE_PREFIX = "BEng-Hons-Civil-Engineering"
 ME_PREFIX = "BEng-Hons-Mechanical-Engineering"
 AE_PREFIX = "BEng-Hons-Architactural-Engineering"  # [sic] - ASU's filename spelling
+EE_PREFIX = "BEng-Hons-Electrical-and-Electronic-Engineering"
+CE_TRIGGER = r"\bcivil\s+engineering\b"
+ME_TRIGGER = r"\bmechanical\s+engineering\b"
+AE_TRIGGER = r"\barchitectural\s+engineering\b"
+# "Electrical and Electronic Engineering", "Electrical & Electronic ...",
+# "Electrical Engineering" - but NOT "Introduction to Electrical and
+# Electronic Engineering", a Mechanical Engineering module
+EE_TRIGGER = r"(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b"
 
 # Codes that differ between a study plan and the descriptor document that
-# describes the same module: the BEng (Hons) Mechanical Engineering plan says
-# ASU_5_EDE Engineering Design / ASU_5_INS Internship where its descriptors
-# say ASU_5_END / ASU_5_INT, and both BEng plans put the university (HEC)
-# requirements at Level 4 (ASU_4_BCH) where the descriptors use Level S
-# (ASU_S_BCH). Same title, same module.
+# describes the same module (same title): Mechanical's plan says ASU_5_EDE
+# Engineering Design / ASU_5_INS Internship where its descriptors say
+# ASU_5_END / ASU_5_INT; Electrical's plan says ASU_5_PRC Principles of
+# Control where its descriptors say ASU_5_POC; the BEng plans put the
+# university (HEC) requirements at Level 4 (ASU_4_BCH) where the
+# descriptors use Level S (ASU_S_BCH).
 _MODULE_CODE_ALIASES = {
     "ASU_5_EDE": "ASU_5_END",
     "ASU_5_INS": "ASU_5_INT",
+    "ASU_5_PRC": "ASU_5_POC",
     "ASU_4_BCH": "ASU_S_BCH",
     "ASU_4_HUR": "ASU_S_HUR",
     "ASU_4_ALA": "ASU_S_ALA",
@@ -1338,6 +1363,14 @@ def _transcribed_plan_modules(prefix):
     return {}
 
 
+def _plan_codes(prefix):
+    """Every module code printed in a programme's study plan, including the
+    second code of an "ASU_4_ALA ... Or ASU_4_ALN ..." row."""
+    return {_asu_code(m.group(1), m.group(2))
+            for doc in _document_texts() if doc["source"].startswith(prefix) and "Study-Plan" in doc["source"]
+            for m in ASU_MODULE_CODE.finditer(doc["text"])}
+
+
 def civil_engineering_modules():
     return _transcribed_plan_modules(CE_PREFIX)
 
@@ -1350,23 +1383,36 @@ def architectural_engineering_modules():
     return _transcribed_plan_modules(AE_PREFIX)
 
 
+def electrical_engineering_modules():
+    return _transcribed_plan_modules(EE_PREFIX)
+
+
+# A module heading in a BEng descriptor document: "Design and Practice
+# (ASU_4 DAP)" in Mechanical's, "Design and Practice ASU_4 DAP" (no
+# brackets, odd OCR spacing like "ASU_S _HUR") in Electrical's.
+_DESCRIPTOR_HEADING = re.compile(
+    r"(?m)^[ \t]*([A-Z][^\n()]{2,80}?)[ \t]*\(?ASU[ _]?([S456])[ _]+([A-Z0-9]{3})\)?[ \t]*$")
 _described_asu_cache = None
 
 
+def _descriptor_headings(prefix=None):
+    """{code: title} of the module headings in descriptor documents (all of
+    them, or one programme's)."""
+    found = {}
+    for doc in _document_texts():
+        if re.search(r"Descriptor|Description", doc["source"]) and (prefix is None or doc["source"].startswith(prefix)):
+            for m in _DESCRIPTOR_HEADING.finditer(doc["text"]):
+                found.setdefault(_asu_code(m.group(2), m.group(3)), m.group(1).strip())
+    return found
+
+
 def described_asu_modules():
-    """{code: title} for every ASU_n_XXX module that has a description: a
-    heading "Title (ASU_4_DAP)" in a descriptor document (OCR spacing like
-    "ASU_4 DAP" / "ASU_5_ AMM" normalised). The LLB descriptors have titles
-    only, no codes - they're handled by title where needed."""
+    """{code: title} for every ASU_n_XXX module that has a description in a
+    descriptor document. The LLB descriptors have titles only, no codes -
+    they're handled by title where needed."""
     global _described_asu_cache
     if _described_asu_cache is None:
-        found = {}
-        for doc in _document_texts():
-            if re.search(r"Descriptor|Description", doc["source"]):
-                for m in re.finditer(r"(?m)^[ \t]*([A-Z][^\n()]{2,80}?)[ \t]*\(ASU[ _]?([S456])[ _]+([A-Z0-9]{3})\)[ \t]*$",
-                                     doc["text"]):
-                    found.setdefault(_asu_code(m.group(2), m.group(3)), m.group(1).strip())
-        _described_asu_cache = found
+        _described_asu_cache = _descriptor_headings()
     return _described_asu_cache
 
 
@@ -1375,78 +1421,87 @@ def _is_described(code):
     return code in described or _MODULE_CODE_ALIASES.get(code) in described
 
 
+# BEng programmes whose own descriptor document is the OLD curriculum's but
+# partly still current: (programme, trigger, prefix).
+_PARTIAL_DESCRIPTOR_PROGRAMMES = [
+    ("BEng (Hons) Mechanical Engineering", ME_TRIGGER, ME_PREFIX),
+    ("BEng (Hons) Electrical and Electronic Engineering", EE_TRIGGER, EE_PREFIX),
+]
+
+
+def outdated_descriptions(prefix):
+    """{code: title} of modules a programme's descriptor document describes
+    that are NOT in that programme's current study plan (old curriculum)."""
+    plan = _plan_codes(prefix)
+    plan_aliases = plan | {_MODULE_CODE_ALIASES.get(c) for c in plan}
+    return {code: title for code, title in _descriptor_headings(prefix).items() if code not in plan_aliases}
+
+
+def outdated_mechanical_descriptions():
+    return outdated_descriptions(ME_PREFIX)
+
+
 def _programmes_without_descriptors():
     """[(programme name, trigger regex, {code: title} of its modules that are
     described NOWHERE in the corpus, extra warning or None)]:
     - BA (Hons) Business Management: ASU never published descriptors
       (confirmed with Omar). Its foundation modules shared with the LLB by
       code (ASU_S_IEN Intermediate English, ...) are described there.
-    - BEng (Hons) Civil Engineering: the site's "Module Descriptors" link
-      serves the OLD curriculum - not ingested. The HEC requirements are
-      described (LLB descriptors by title; Mechanical's by code), and so are
-      the modules it shares by code AND title with Mechanical Engineering
-      (ASU_4_EMM, ASU_5_AMM, ASU_5_INS -> ASU_5_INT).
-    - BEng (Hons) Mechanical Engineering: its descriptor document is the old
-      curriculum's but most codes carried over; 10 of the plan's modules
-      (the Foundation year, ASU_4_SMM, ASU_4_FMT, ASU_6_IGP, ASU_6_GGP) have
-      no description. The document also describes OLD modules that aren't
-      in the plan (Project ASU_6_PRO, ...) - the model must not pass those
-      off as the new ones."""
+    - BEng (Hons) Civil / Architectural Engineering: the site's "Module
+      Descriptors" link serves the OLD curriculum - not ingested. What they
+      share by code AND title with Mechanical/Electrical's descriptors
+      (ASU_4_EMM, ASU_5_AMM, ASU_5_INS, the HEC requirements) counts as
+      described (confirmed with Omar).
+    - BEng (Hons) Mechanical / Electrical and Electronic Engineering: their
+      descriptor documents are the old curriculum's but partly still current;
+      the rest of the plan has no description, and the documents also
+      describe OLD modules (Project ASU_6_PRO, ...) - the model must not pass
+      those off as the new ones."""
     modules = asu_modules_by_programme()
     llb = modules.get("LLB-Hons-Law", {})
     bm = {code: title for code, title in modules.get(BM_PREFIX, {}).items() if code not in llb}
     ce = {code: title for code, title in civil_engineering_modules().items()
           if code not in ("ASU_4_BCH", "ASU_4_HUR", "ASU_4_ALA", "ASU_4_ALN") and not _is_described(code)}
-    me = {code: title for code, title in mechanical_engineering_modules().items() if not _is_described(code)}
-    # Architectural: like Civil, its "current" descriptors link serves the old
-    # curriculum (not ingested); only what it shares by code AND title with
-    # Mechanical's descriptors counts as described (ASU_4_EMM, ASU_5_INS, HEC)
     ae = {code: title for code, title in architectural_engineering_modules().items() if not _is_described(code)}
-    old_me = ", ".join(f"{title} ({code})" for code, title in outdated_mechanical_descriptions().items())
-    return [("BA (Hons) Business Management", r"\bbusiness\s+management\b", bm, None),
-            ("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", ce, None),
-            ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", me,
-             "The Mechanical Engineering module descriptor document also describes modules that are NOT in "
-             f"the current study plan - {old_me} - which are different modules: do not use their "
-             "descriptions for this one, even if the names sound similar."),
-            ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", ae, None)]
-
-
-def outdated_mechanical_descriptions():
-    """{code: title} of modules the Mechanical Engineering descriptor document
-    describes that are NOT in its current study plan (old curriculum)."""
-    # every code printed in the plan - "ASU_4_ALA ... Or ASU_4_ALN ..." is one row
-    plan = {_asu_code(m.group(1), m.group(2))
-            for doc in _document_texts() if doc["source"].startswith(ME_PREFIX) and "Study-Plan" in doc["source"]
-            for m in ASU_MODULE_CODE.finditer(doc["text"])}
-    plan_aliases = plan | {_MODULE_CODE_ALIASES.get(c) for c in plan}
-    old = {}
-    for doc in _document_texts():
-        if doc["source"].startswith(ME_PREFIX) and "Description" in doc["source"]:
-            for m in re.finditer(r"(?m)^[ \t]*([A-Z][^\n()]{2,80}?)[ \t]*\(ASU[ _]?([S456])[ _]+([A-Z0-9]{3})\)[ \t]*$",
-                                 doc["text"]):
-                code = _asu_code(m.group(2), m.group(3))
-                if code not in plan_aliases:
-                    old.setdefault(code, m.group(1).strip())
-    return old
+    found = [("BA (Hons) Business Management", r"\bbusiness\s+management\b", bm, None),
+             ("BEng (Hons) Civil Engineering", CE_TRIGGER, ce, None),
+             ("BEng (Hons) Architectural Engineering", AE_TRIGGER, ae, None)]
+    for programme, trigger, prefix in _PARTIAL_DESCRIPTOR_PROGRAMMES:
+        own = {code: title for code, title in _transcribed_plan_modules(prefix).items() if not _is_described(code)}
+        old = ", ".join(f"{title} ({code})" for code, title in outdated_descriptions(prefix).items())
+        short = programme.replace("BEng (Hons) ", "")
+        found.append((programme, trigger, own,
+                      f"The {short} module descriptor document also describes modules that are NOT in the "
+                      f"current study plan - {old} - which are different modules: do not use their "
+                      "descriptions for this one, even if the names sound similar."))
+    return found
 
 
 def outdated_modules_asked(question, programme_text=""):
-    """[(code, title)] of old-curriculum Mechanical Engineering modules the
-    question asks about (by code, or by title when Mechanical Engineering
-    is named)."""
-    old = outdated_mechanical_descriptions()
-    asked = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)} & set(old)
-    if re.search(r"\bmechanical\s+engineering\b", f"{question} {programme_text}", re.I):
-        q = f" {_title_key(question)} "
-        # by title only if distinctive: 2+ words, and not part of a CURRENT
-        # module's title - "Project" (ASU_6_PRO) is inside "Group Design
-        # Graduation Project" and must not fire on a question about that one
-        current = [_title_key(t) for t in mechanical_engineering_modules().values()]
-        asked |= {code for code, title in old.items()
-                  if len(_title_key(title).split()) >= 2 and f" {_title_key(title)} " in q
-                  and not any(_title_key(title) in c for c in current)}
-    return [(code, old[code]) for code in sorted(asked)]
+    """[(programme, code, title)] of old-curriculum modules the question asks
+    about. By code: flagged for a programme if the question/topic names that
+    programme, or if the code is in NO current BEng plan (ASU_6_IAE is old
+    for Electrical but current for Mechanical, so a bare "ASU_6_IAE" isn't
+    "old"). By title: only when the programme is named, the title is 2+
+    words, and it isn't part of a current module's title ("Project"
+    ASU_6_PRO is inside "Group Design Graduation Project")."""
+    text = f"{question} {programme_text}"
+    asked_codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
+    current_anywhere = set().union(*(_plan_codes(p) for p in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX)))
+    current_anywhere |= {_MODULE_CODE_ALIASES.get(c) for c in current_anywhere}
+    found = []
+    for programme, trigger, prefix in _PARTIAL_DESCRIPTOR_PROGRAMMES:
+        old = outdated_descriptions(prefix)
+        named = re.search(trigger, text, re.I)
+        asked = {c for c in asked_codes & set(old) if named or c not in current_anywhere}
+        if named:
+            q = f" {_title_key(question)} "
+            current = [_title_key(t) for t in _transcribed_plan_modules(prefix).values()]
+            asked |= {code for code, title in old.items()
+                      if len(_title_key(title).split()) >= 2 and f" {_title_key(title)} " in q
+                      and not any(_title_key(title) in c for c in current)}
+        found += [(programme, code, old[code]) for code in sorted(asked)]
+    return found
 
 
 def undescribed_modules(question, programme_text=""):
@@ -1518,7 +1573,8 @@ _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-An
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
 # and finance") and the brochures cover the same subject.
 _ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechanical-Engineering",
-                                "BEng-Hons-Architactural-Engineering")
+                                "BEng-Hons-Architactural-Engineering",
+                                "BEng-Hons-Electrical-and-Electronic-Engineering")
 _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
@@ -1560,6 +1616,8 @@ _PROGRAM_FAMILIES = [
      "BEng-Hons-Mechanical-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
     (("architectural engineering",),
      "BEng-Hons-Architactural-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
+    (("electrical and electronic engineering", "electrical & electronic engineering", "electrical engineering"),
+     "BEng-Hons-Electrical-and-Electronic-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
     (("llb", "hons"),
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),

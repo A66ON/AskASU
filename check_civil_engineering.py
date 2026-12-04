@@ -62,7 +62,8 @@ def deterministic():
 
 NOT_DESCRIBED = re.compile(
     r"not (?:provide|include|contain|describe|detail)|not described|not provided|no (?:detailed )?description"
-    r"|isn'?t described|not available|does not (?:give|list|offer)|لا يتوفر|لا توجد|غير متوفر|غير متاح", re.I)
+    r"|isn'?t described|not available|does not (?:give|list|offer)|none of [^.]*(?:give|provide)s? (?:a|any) description"
+    r"|لا يتوفر|لا توجد|غير متوفر|غير متاح", re.I)
 
 
 def live(runs=3):

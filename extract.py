@@ -57,6 +57,7 @@ FULL_OCR_PAGES = {
 TEXT_LAYER_PAGES = {
     "BEng-Hons-Civil-Engineering-Brochure.pdf": {1},
     "BEng-Hons-Mechanical-Engineering-Brochure.pdf": {1},  # same template, same badge strip
+    "BEng-Hons-Electrical-and-Electronic-Engineering-Brochure.pdf": {1},
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
@@ -235,6 +236,8 @@ TRANSCRIBED_PAGES = {
     # and again: two full-page images, no text layer ("Architactural" [sic]
     # is ASU's filename; it also prints "ASU_S_ ELA")
     "BEng-Hons-Architactural-Engineering-Study-Plan.pdf": {1: "data/transcriptions/BEng-Hons-Architactural-Engineering-Study-Plan.txt"},
+    "BEng-Hons-Electrical-and-Electronic-Engineering-Study-Plan.pdf": {
+        1: "data/transcriptions/BEng-Hons-Electrical-and-Electronic-Engineering-Study-Plan.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

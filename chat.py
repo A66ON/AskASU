@@ -334,9 +334,11 @@ business management never means the LLB.
 ASU also has a "BEng (Hons) Civil Engineering" (taught in English, a Dual Award with \
 London South Bank University, module codes like ASU_6_IDP). Use "BEng (Hons) Civil \
 Engineering" when the student says civil engineering; "BEng (Hons)" never means the LLB. \
-Likewise there are a "BEng (Hons) Mechanical Engineering" and a "BEng (Hons) \
-Architectural Engineering" (same college, same kind of module codes) - different \
-programmes from Civil Engineering; name whichever one the student means.
+Likewise there are a "BEng (Hons) Mechanical Engineering", a "BEng (Hons) \
+Architectural Engineering" and a "BEng (Hons) Electrical and Electronic Engineering" \
+(same college, same kind of module codes) - different programmes from Civil \
+Engineering; name whichever one the student means ("electrical engineering" means the \
+Electrical and Electronic Engineering programme).
 
 Always write both the TOPIC and the QUESTION in English, even when the student \
 wrote in Arabic or another language - translate faithfully, without adding or \
@@ -698,7 +700,9 @@ def ask(question, client, history=None, current_topic=""):
                          and re.search(r"\b(?:courses?|modules?|subjects?|classes)\b", search_query, re.I))
     for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", 49),
                                                ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", 32),
-                                               ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", 49)):
+                                               ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", 49),
+                                               ("BEng (Hons) Electrical and Electronic Engineering",
+                                                r"(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b", 32)):
         if is_count_question and re.search(trigger, search_query, re.I):
             user_message += (
                 f"\n\nNote: the number of courses in the {programme} is not confirmed by the "
@@ -766,16 +770,16 @@ def ask(question, client, history=None, current_topic=""):
         warning = programme_module_warning(programme)
         if warning:
             user_message += " " + warning
-    # Old-curriculum modules the Mechanical Engineering descriptor document
-    # still describes (Project ASU_6_PRO, Mathematics 1, ...): the description
-    # is real, but the module isn't in the current plan.
+    # Old-curriculum modules a BEng descriptor document still describes
+    # (Project ASU_6_PRO, Mathematics 1, ...): the description is real, but
+    # the module isn't in that programme's current plan.
     outdated = outdated_modules_asked(retrieval_question, programme_text=search_query)
-    if outdated:
-        names = ", ".join(f"{title} ({code})" for code, title in outdated)
+    for programme in sorted({p for p, _, _ in outdated}):
+        names = ", ".join(f"{title} ({code})" for p, code, title in outdated if p == programme)
         user_message += (
-            f"\n\nNote: {names} is described in the BEng (Hons) Mechanical Engineering module "
-            "descriptor document, but it is NOT in the programme's current study plan. If you give "
-            "its description, say clearly that this module is not in the current study plan."
+            f"\n\nNote: {names} is described in the {programme} module descriptor document, but it "
+            "is NOT in that programme's current study plan. If you give its description, say clearly "
+            "that this module is not in the current study plan."
         )
 
     # include recent conversation turns so the model keeps track of what's

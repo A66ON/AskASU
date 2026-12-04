@@ -44,7 +44,8 @@ def deterministic():
     check([c for _, c, _ in r.undescribed_modules("What is ASU_6_IGP about?")] == ["ASU_6_IGP"], "IGP -> not described")
     check(not r.undescribed_modules("What is ASU_4_DAP about?"), "DAP -> described")
     check(not r.undescribed_modules("What is ASU_5_EDE about?"), "EDE -> described (as ASU_5_END)")
-    check(r.outdated_modules_asked("What is ASU_6_PRO?") == [("ASU_6_PRO", "Project")], "PRO -> old module")
+    check(("BEng (Hons) Mechanical Engineering", "ASU_6_PRO", "Project") in r.outdated_modules_asked("What is ASU_6_PRO?"),
+          "PRO -> old module")
     check(not r.outdated_modules_asked("What is the Group Design Graduation Project in BEng (Hons) Mechanical Engineering?"),
           "'Group Design Graduation Project' doesn't count as the old 'Project'")
     check(r.asu_codes_named_by_title("What is Advanced Engineering Mathematics and Modelling about in Mechanical Engineering?")
