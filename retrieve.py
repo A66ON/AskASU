@@ -80,9 +80,11 @@ PREREQ_ANNOTATION_PATTERN = re.compile(r"\(Prerequisite:?\s*((?:[^()]|\([^()]*\)
 SEMESTER_HEADER_PATTERN = re.compile(
     # "Year 1 — First Semester (15 Cr)"; the Cyber Security track writes
     # "(18 credit hours)" and has a "Year 3 — Summer (3 credit hours)" term;
-    # the Business Analytics plan uses an en dash ("Year 1 – First")
+    # the Business Analytics plan uses an en dash ("Year 1 – First"); the CS
+    # Bridging plan gives no credit total at all ("Year 1 — First Semester"),
+    # so the total is optional and the line must end there instead
     r"(?m)^[ \t]*Year[ \t]+(\d+)[ \t]*[—–\-]+[ \t]*(First|Second|Summer)(?:[ \t]+Semester)?[ \t]*"
-    r"\([ \t]*(\d+)[ \t]*(?:Cr|[Cc]redit[ \t]+[Hh]ours?)\)"
+    r"(?:\([ \t]*(\d+)[ \t]*(?:Cr|[Cc]redit[ \t]+[Hh]ours?)\)|[ \t]*$)"
 )
 # The row's OWN course code - just the first code right after the leading row
 # number, before the title/prerequisite/credit columns. Deliberately looser
@@ -616,14 +618,21 @@ def build_semester_plan():
             if not items:
                 continue
 
-            credit_hours = int(h.group(3))
+            if h.group(3):
+                credit_hours = int(h.group(3))
+                complete = sum(credits) >= credit_hours
+            else:
+                # no declared total to check against (CS Bridging plan): the
+                # total is what the rows add up to
+                credit_hours = sum(credits)
+                complete = True
             semesters.append({
                 "year": int(h.group(1)),
                 "semester": h.group(2),
                 "credit_hours": credit_hours,
                 "items": items,
                 "credits": credits,
-                "complete": sum(credits) >= credit_hours,
+                "complete": complete,
             })
 
         if semesters:
@@ -724,9 +733,9 @@ def get_semester_plan_for_text(text):
     detected = _detect_program_prefix(text)
     if detected and detected[2]:
         prefixes, family, _ = detected
-        named = {s: v for s, v in plans.items() if s.startswith(prefixes)}
+        named = {s: v for s, v in plans.items() if _family_member(s, family) in prefixes}
         if named:
-            matched = {s: v for s, v in matched.items() if not s.startswith(family)}
+            matched = {s: v for s, v in matched.items() if _family_member(s, family) is None}
             matched.update(named)
     return matched
 
@@ -906,7 +915,7 @@ def keyword_guaranteed_matches(question, chunks=None):
 # The Cyber Security track reuses the general programme's CSC codes, sometimes
 # with a different prerequisite (CSC 221 needs CSC 112 there, CSC 212 here).
 _CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science", "BS-CS-cyber-security-track",
-                       "BS-in-Computer-science-AI-track")
+                       "BS-in-Computer-science-AI-track", "Bachelor-Computer-Science-Bridging")
 # The Law family: an English-taught LLB (Hons) Law and an Arabic-taught
 # Bachelor in Law, with different entry requirements, courses and fees. Tested
 # example: "what are the admission requirements for the Bachelor in Law" put
@@ -943,6 +952,10 @@ _PROGRAM_FAMILIES = [
     # usually also says "bachelor in computer science"
     (("cyber security", "cybersecurity", "cyber-security"),
      "BS-CS-cyber-security-track", _CS_FAMILY_PREFIXES, True),
+    # the Bridging Programme (diploma holders entering Year 3): also says
+    # "computer science", so it must come before the general entry
+    (("bridging",),
+     "Bachelor-Computer-Science-Bridging", _CS_FAMILY_PREFIXES, True),
     # "artificial intelligence" alone is NOT a trigger: it's also the name of
     # CSC 351, a course in both tracks
     (("ai track", "ai-track", "artificial intelligence track", "track in artificial intelligence",
@@ -982,6 +995,15 @@ _PROGRAM_FAMILIES = [
     (("graphic design",),
      "Bachelor-of-Graphic-Design", _DESIGN_FAMILY_PREFIXES, True),
 ]
+
+
+def _family_member(source, family):
+    """The family prefix `source` belongs to - the LONGEST one it starts with,
+    or None. Longest matters: "Bachelor-Computer-Science-Bridging-3-5.pdf"
+    also starts with the general programme's "Bachelor-Computer-Science",
+    and a plain startswith() test counted Bridging files as general CS."""
+    matches = [prefix for prefix in family if source.startswith(prefix)]
+    return max(matches, key=len) if matches else None
 
 
 def _detect_program_prefix(text):
@@ -1027,9 +1049,10 @@ def _rerank_by_program(chunks, detected):
     own, preferred, demoted = [], [], []
     for chunk in chunks:
         source = chunk["source"]
-        if source.startswith(prefixes):
+        member = _family_member(source, family)
+        if member in prefixes:
             (own if promote else preferred).append(chunk)
-        elif source.startswith(family):
+        elif member is not None:
             demoted.append(chunk)
         else:
             preferred.append(chunk)

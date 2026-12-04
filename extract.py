@@ -32,6 +32,7 @@ CELL_OCR_PAGES = {
     "BS-in-Computer-science-AI-track-Study-Plan.pdf": None,
     "Bachelor-of-Business-Administration-3-5.pdf": None,
     "Bachelor-in-Accounting-and-Finance02.pdf": None,
+    "Bachelor-Computer-Science-Bridging-3-5.pdf": None,
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course

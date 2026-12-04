@@ -217,7 +217,9 @@ ministries, bodies, people, programmes, tests (IELTS, TOEFL) and the university 
 itself. ASU is in the Kingdom of Bahrain (مملكة البحرين); when the context says \
 "Kingdom of Bahrain" or "Ministry of Education in the Kingdom of Bahrain", the answer \
 must say Bahrain - never another country, even one that commonly appears in similar \
-Arabic phrasing. Numbers, percentages, fees and course codes are copied exactly.
+Arabic phrasing. In ASU's documents "the Kingdom" on its own ("from outside the \
+Kingdom") also always means the Kingdom of Bahrain (مملكة البحرين) - never Saudi \
+Arabia. Numbers, percentages, fees and course codes are copied exactly.
 - A course is never its own prerequisite. The source tables are OCR-scanned and \
 sometimes misaligned, so if a course's prerequisite column appears to name that same \
 course, treat it as a formatting artifact, not a real prerequisite - say it has no \
@@ -281,8 +283,10 @@ Science Cyber Security Track"; if about the AI track, "Bachelor of Computer Scie
 AI Track" - and keep that track name in the rewritten question. If they compare the \
 two tracks, name both. Note that "Artificial Intelligence" on its own is also a \
 course (CSC 351) taught in both tracks - asking about that course is not the same as \
-asking about the AI track. Otherwise "Bachelor of Computer Science" means the general \
-programme.
+asking about the AI track. There is also a Bridging Programme (for diploma/associate \
+degree holders entering Year 3): if the student mentions bridging, use the topic \
+"Bachelor of Computer Science Bridging Programme". Otherwise "Bachelor of Computer \
+Science" means the general programme.
 
 Likewise the Bachelor of Business Administration has a Business Analytics track and a \
 Human Resources track. Name the track in the topic and rewritten question ("Bachelor \
@@ -465,6 +469,65 @@ def build_context(chunks, glossary, prereqs, semester_plans):
     return context
 
 
+# Countries an answer must not name unless the retrieved documents do:
+# {pattern found in the answer (Arabic or English): word that must appear in
+# the English context for the mention to be legitimate}.
+_COUNTRY_CHECKS = {
+    "السعودية": "Saudi", "Saudi": "Saudi",
+    "الكويت": "Kuwait", "Kuwait": "Kuwait",
+    "قطر": "Qatar", "Qatar": "Qatar",
+    "الإمارات": "Emirates", "Emirates": "Emirates", "UAE": "UAE",
+    "مصر": "Egypt", "Egypt": "Egypt",
+    "الأردن": "Jordan", "Jordan": "Jordan",
+}
+
+
+def _fix_foreign_countries(answer, messages, user_message, client):
+    """Regenerate once if the answer names a country the documents never
+    mention.
+
+    A prompt rule wasn't enough: asked in Arabic for the CS Bridging
+    Programme's entry requirements, whose brochure says "from the Kingdom of
+    Bahrain or an equivalent qualification from outside the Kingdom", the
+    answer said Saudi Arabia (المملكة العربية السعودية) in 8 of 8 runs. This
+    check is deterministic: it compares the answer with the context the model
+    was actually given."""
+    wrong = sorted({needed for pattern, needed in _COUNTRY_CHECKS.items()
+                    if pattern in answer and needed.lower() not in user_message.lower()})
+    if not wrong:
+        return answer
+    print(f"[AskASU] answer named {wrong}, which the documents don't mention - regenerating", flush=True)
+    retry = messages + [
+        {"role": "assistant", "content": answer},
+        {"role": "user", "content": (
+            f"Your answer mentions {', '.join(wrong)}, which does not appear anywhere in the documents. "
+            "ASU is in the Kingdom of Bahrain, and \"the Kingdom\" in these documents means the Kingdom of "
+            "Bahrain (مملكة البحرين). Rewrite the same answer, in the same language, naming only what the "
+            "documents name. Give only the corrected answer."
+        )},
+    ]
+    corrected = _complete(client, retry, temperature=0.2, reasoning_effort="low")
+    still_wrong = corrected and any(p in corrected and n.lower() not in user_message.lower()
+                                    for p, n in _COUNTRY_CHECKS.items())
+    answer = corrected if corrected and not still_wrong else answer
+
+    # Last resort, for the one failure actually observed: the retry still said
+    # Saudi Arabia in 5 of 8 runs. When the documents never mention Saudi
+    # Arabia, the "Kingdom" being translated can only be the Kingdom of Bahrain
+    # (ASU's own country, and the only kingdom in the sources), so the name is
+    # replaced. Other countries have no single correct replacement, so they
+    # get the retry only.
+    if "saudi" not in user_message.lower():
+        for wrong_name, right_name in (("المملكة العربية السعودية", "مملكة البحرين"),
+                                       ("السعودية", "البحرين"),
+                                       ("Kingdom of Saudi Arabia", "Kingdom of Bahrain"),
+                                       ("Saudi Arabia", "Bahrain")):
+            if wrong_name in answer:
+                print(f"[AskASU] replacing {wrong_name!r} with {right_name!r} (not in the documents)", flush=True)
+                answer = answer.replace(wrong_name, right_name)
+    return answer
+
+
 def ask(question, client, history=None, current_topic=""):
     history = history or []
 
@@ -565,6 +628,8 @@ def ask(question, client, history=None, current_topic=""):
             "Sorry, I wasn't able to put together an answer to that one - could "
             "you try rephrasing the question?"
         )
+    else:
+        answer = _fix_foreign_countries(answer, messages, user_message, client)
     # de-duplicate by (source, page) - multiple chunks can come from the same
     # page, but there's no need to list that page twice in the citations
     seen = set()
