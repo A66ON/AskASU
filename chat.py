@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from groq import Groq
 from retrieve import (
     CODE_PATTERN,
+    described_codes,
     retrieve,
     get_relevant_glossary,
     get_relevant_prereqs,
@@ -257,6 +258,13 @@ the recent exchanges.
 If the follow-up clearly switches to a different program or course, treat that new \
 one as the topic going forward instead.
 
+Never add a programme the student hasn't named. Only put a programme in TOPIC or \
+QUESTION if the student named it in this question or it was established earlier in the \
+conversation; do not guess one from what the subject sounds like. For example, "What is \
+the Digital Auditing course?" with no programme mentioned has the topic "Digital \
+Auditing" - not an accounting degree. (A guessed programme is worse than none: the \
+search then favours that programme's documents and can miss the right course.)
+
 ASU has more than one program that shares a short name - notably a Bachelor's AND a \
 Master's program both called "Computer Science". These are different programs with \
 different courses, so never write just "Computer Science" (alone) as the topic or in \
@@ -283,6 +291,12 @@ when the student is asking about one. "Human Resources Management" on its own is
 a course (BA 231) in all three - asking about that course is not the same as asking \
 about the Human Resources track. Otherwise "Bachelor of Business Administration" means \
 the general programme.
+
+ASU also has two different accounting degrees: the "Bachelor in Accounting and \
+Finance" (taught in English, ACF course codes) and the "Bachelor in Accounting" \
+(taught in Arabic, ACC course codes). Use "Bachelor in Accounting and Finance" only if \
+the student mentioned finance or an ACF code; otherwise a plain accounting degree \
+means the "Bachelor in Accounting".
 
 Likewise, ASU has two different law degrees: the "Bachelor in Law" (taught in \
 Arabic, course codes like LAW 111 / NLAW 221) and the "LLB (Hons) Law" (taught in \
@@ -509,6 +523,18 @@ def ask(question, client, history=None, current_topic=""):
             "If the student named one of these programmes (in this question or earlier in the "
             "conversation), answer for that programme only. Otherwise give every programme's "
             "version, each with its programme name - do not merge them or pick one."
+        )
+    # A course the question asks about that has NO description anywhere in
+    # ASU's documents (ACC 201 and ACC 202 at the time of writing) gets a note
+    # too: with only its title and study-plan row in the context, the model
+    # was seen inventing what such a course "covers" from its title.
+    undescribed = sorted(code for code in asked_codes if code not in described_codes())
+    if undescribed:
+        user_message += (
+            f"\n\nNote: there is no course description for {', '.join(undescribed)} in ASU's documents - "
+            "only what the context shows (its title, prerequisite and place in the study plan). If "
+            "asked what the course covers, say that its content isn't described in the available "
+            "material; do not infer it from the title or from other courses."
         )
 
     # include recent conversation turns so the model keeps track of what's

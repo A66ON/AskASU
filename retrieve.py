@@ -237,8 +237,18 @@ def build_code_glossary():
         for m in PREREQ_ROW_PATTERN.finditer(chunk["text"]):
             code = _normalize_code(m.group(1))
             title = _clean_title(m.group(2))
-            if code in glossary or _AMBIGUOUS_PREREQ_IN_TITLE.search(title):
+            if code in glossary:
                 continue
+            if _AMBIGUOUS_PREREQ_IN_TITLE.search(title):
+                # part of a multi-part prerequisite is in the title group
+                # ("Machine Learning MIS345 + STA301"): keep the text before
+                # the prerequisite column. Skipping the row left MIS 442 with
+                # no title at all, and the model then miscounted the semester
+                # list it sat in.
+                start = _PREREQ_COLUMN_START.search(title)
+                title = title[:start.start()].strip() if start else ""
+                if not title or _AMBIGUOUS_PREREQ_IN_TITLE.search(title):
+                    continue
             if re.search(r"[/>]|\bscore\b", title, re.I):
                 # the prerequisite column leaked into the title: "ENG111
                 # Upper-Intermediate English Oxford test score > 50 /ENG098"
@@ -721,6 +731,44 @@ def get_semester_plan_for_text(text):
     return matched
 
 
+# A course-description heading: the code at the start of a line (no leading
+# row number, unlike a study-plan row), an optional dash, a title - and then
+# a line of PROSE (the description itself). Covers "CSC 437 - Cloud
+# Computing", the dash-less "ENG 111 Upper-Intermediate English" (general CS
+# descriptions) and "MIS 442 Machine Learning" (Business tracks), and titles
+# starting with a digit ("GDE 315 - 3D Computer Graphic"). The prose line is
+# what rules out tables: the Handbook's "ENG 111 Upper-Intermediate English
+# 51 - 120" is followed by "20 DSA", not a sentence.
+_DESCRIPTION_HEADING = re.compile(
+    # (the heading line can be long: the CS tracks put the prerequisite on it -
+    # "CSC362 - Wireless Communication Security - (Prerequisite: ... (CSC261))")
+    # and that bracket often wraps onto one more short line - "(CSC110))" -
+    # before the prose starts)
+    r"(?m)^[ \t]*([A-Z]{2,4})[ \t]?(\d{3,4})\b[ \t]*[-–—]?[ \t]*[A-Z0-9][^\n]{2,220}\n"
+    r"(?:[^\n]{1,120}\n)?(?:[ \t]*\n)*"
+    r"[ \t]*[A-Z(\"“‘'][^\n]{50,}"  # prose may open with a quote: '“Mathematics II” Course provides ...'
+)
+
+
+def _has_description_heading(text, code):
+    return any(f"{m.group(1)} {m.group(2)}" == code for m in _DESCRIPTION_HEADING.finditer(text))
+
+
+_described_codes_cache = None
+
+
+def described_codes():
+    """Every course code that has a description somewhere in the corpus."""
+    global _described_codes_cache
+    if _described_codes_cache is None:
+        _described_codes_cache = {
+            f"{m.group(1)} {m.group(2)}"
+            for doc in _document_texts()
+            for m in _DESCRIPTION_HEADING.finditer(doc["text"])
+        }
+    return _described_codes_cache
+
+
 def exact_code_matches(question, chunks=None):
     """Find any course-code-like tokens in the question (e.g. 'CSC 437') and
     return chunks whose text literally contains that code. Semantic search
@@ -749,7 +797,7 @@ def exact_code_matches(question, chunks=None):
                 continue
             prefix, number = code.split(" ")
             code_re = prefix + r"[ \t]?" + number + r"\b"
-            if re.search(r"(?m)^[ \t]*" + code_re + r"[ \t]*-", text):
+            if re.search(r"(?m)^[ \t]*" + code_re + r"[ \t]*-", text) or _has_description_heading(text, code):
                 rank = 0
             elif re.search(r"(?m)^[ \t]*\d+[ \t]+" + code_re, text):
                 rank = 1
@@ -876,6 +924,11 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # their codes - including BA 344, which is Supply Chain Management in both
 # but ALSO the track plan's (mis)code for Database Systems.
 _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track")
+# The English-taught Bachelor in Accounting and Finance (ACF codes) and the
+# Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
+# names overlap ("bachelor in accounting" is inside "bachelor in accounting
+# and finance") and the brochures cover the same subject.
+_ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
 #  promote). Checked in order, first match wins - so the LLB entry, whose
@@ -917,6 +970,13 @@ _PROGRAM_FAMILIES = [
      "Human-Resources-Track", _BUSINESS_FAMILY_PREFIXES, True),
     (("business administration",),
      "Bachelor-of-Business-Administration", _BUSINESS_FAMILY_PREFIXES, False),
+    # same shape again: Accounting and Finance is the specific match, plain
+    # "bachelor of/in accounting" the generic one
+    (("accounting and finance", "accounting & finance"),
+     "Bachelor-in-Accounting-and-Finance", _ACCOUNTING_FAMILY_PREFIXES, True),
+    (("bachelor of accounting", "bachelor in accounting", "bachelor's in accounting",
+      "bachelor degree in accounting"),
+     "Bachelor-of-Accounting", _ACCOUNTING_FAMILY_PREFIXES, False),
     (("interior design",),
      "Bachelor-of-Interior-Design", _DESIGN_FAMILY_PREFIXES, True),
     (("graphic design",),
@@ -1007,7 +1067,39 @@ def semantic_matches(question, top_k=5):
 
     detected_prefix = _detect_program_prefix(question)
     pool = _rerank_by_program(pool, detected_prefix)
+    pool = _demote_other_programmes(pool, question)
     return pool[:top_k]
+
+
+# University-wide documents: never demoted for being "another programme's".
+_GENERAL_DOCUMENT_PREFIXES = ("Student-Handbook", "Academic-Calendar", "ADMIN-17", "All-Programmes-Taught")
+
+
+def _demote_other_programmes(pool, question):
+    """When the question names a programme, move chunks that belong to OTHER
+    programmes to the back of the semantic pool (keeping score order within
+    each group). University-wide documents (Handbook, calendar, fee/refund
+    policies) stay put, and exact-code matches aren't affected - this runs on
+    semantic results only.
+
+    The family reranking above only separates similarly-NAMED programmes. With
+    46 documents, any programme's page can still out-score the right one: asked
+    in Arabic for the Bachelor in Political Science's admission requirements,
+    the Accounting and Finance course-description page that describes POL110
+    took the slot of the Political Science brochure page holding the entry
+    requirements, and the model correctly said it couldn't find them."""
+    named_sources = get_semester_plan_for_text(question)
+    named = {_program_label(source) for source in named_sources} | named_programme_labels(question)
+    if not named:
+        return pool
+    keep, demoted = [], []
+    for chunk in pool:
+        source = chunk["source"]
+        if source.startswith(_GENERAL_DOCUMENT_PREFIXES) or _program_label(source) in named:
+            keep.append(chunk)
+        else:
+            demoted.append(chunk)
+    return keep + demoted
 
 
 def retrieve(question, top_k=5):

@@ -31,6 +31,7 @@ CELL_OCR_PAGES = {
     "BS-CS-cyber-security-track-Study-Plan.pdf": None,
     "BS-in-Computer-science-AI-track-Study-Plan.pdf": None,
     "Bachelor-of-Business-Administration-3-5.pdf": None,
+    "Bachelor-in-Accounting-and-Finance02.pdf": None,
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
@@ -40,7 +41,8 @@ CELL_OCR_RESOLUTION = 300
 DASH_MAX_WIDTH = 13 # points: an image this narrow is a dash, not a word (see ocr_page_by_cells)
 ROW_TOLERANCE = 5   # points: images outside a table whose vertical centres are this close are on the same line
 
-# Errors in the SOURCE documents themselves (not OCR mistakes), corrected
+# Errors in the SOURCE documents themselves (plus the odd extraction-layout
+# problem a regex can't otherwise see past - each entry says which), corrected
 # after extraction so the rest of the pipeline sees the right course code.
 # filename -> [(wrong text, corrected text, why)]. Exact string replacement;
 # main() warns if a listed correction no longer matches anything (e.g. ASU
@@ -88,6 +90,12 @@ SOURCE_TEXT_CORRECTIONS = {
         # ("BA102 +", last row of page 1). The general BA plan says "BA102 +
         # ENG102", but the missing part isn't stated here, so it isn't guessed;
         # retrieve.py skips a prerequisite ending in "+" as incomplete.
+    ],
+    "Bachelor-in-Accounting-and-Finance03.pdf": [
+        ("Programme Compulsory Courses ACF102 - Principles of Accounting (II) E",
+         "Programme Compulsory Courses\nACF102 - Principles of Accounting (II) E",
+         "not a source error: OCR joined a section label and the ACF102 heading onto one line, so "
+         "the heading wasn't at the start of a line and ACF102's description wasn't recognised as one"),
     ],
     "Human-Resources-Track-Description.pdf": [
         ("Prerequisite BA 90 + 361 Hrs", "Prerequisite BA361 + 90 Credit Hours",
