@@ -700,6 +700,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "PhD-Programme-Fees": "PhD Programme Fees",
     # the Bridging Programme's own fee page - same label as its other files
     "Bachelor-Computer-Science-Bridging-Fees": "Bachelor Computer Science Bridging",
+    "Master-Computer-Science-Fees": "Master Computer Science",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1465,6 +1466,12 @@ _OWN_FEE_DOCUMENTS = [
      "Bachelor-Computer-Science-Bridging-Fees", "Computer Science Bridging Programme - ", "Bachelor in Computer Science",
      "the general 4-year Bachelor in Computer Science - its 2,781 BD per year and its scholarship totals "
      "(2,363.85 / 2,572.425 BD) belong to that programme"),
+    # its own Fees tab: same tuition as the fee table, plus the registration
+    # fee and the 20% / 10% scholarships the fee table calls "N/A" - the
+    # programme's own page wins (as for the tracks)
+    ("Master in Computer Science", r"\bmaster(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+computer\s+science\b",
+     "Master-Computer-Science-Fees", "Master in Computer Science - ", "Master in Computer Science",
+     "the Bachelor's programmes (92.7 BD per credit hour, 2,781 BD per year and their high-school-average tiers)"),
 ]
 
 _PHD_QUESTION = re.compile(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", re.I)

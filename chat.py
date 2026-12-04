@@ -553,6 +553,17 @@ def _invented_amounts(answer, user_message):
     return sorted({_normalise_number(a or b) for a, b in _AMOUNT.findall(answer)} - known)
 
 
+# "a 15 BD scholarship" / "a 10 BD % scholarship": a percentage written with
+# BD. No source gives a scholarship as a BD amount of this size, so it's
+# always the rate - seen for CS (15%, 3 of 9 even after a prompt line) and
+# the Master in CS (10%). Deterministic, like the Saudi Arabia -> Bahrain fix.
+_BD_PERCENT = re.compile(r"\b(\d{1,2}(?:\.\d+)?)\s*(?:BD|BHD)(?:\s*%)?(?=\s+(?:partial\s+)?scholarship)", re.I)
+
+
+def _fix_percent_units(answer):
+    return _BD_PERCENT.sub(lambda m: f"{m.group(1)}%", answer)
+
+
 def _fix_invented_amounts(answer, messages, user_message, client):
     """Regenerate once if the answer states a BD amount that isn't in the
     context the model was given - i.e. one it calculated. The prompt already
@@ -885,7 +896,24 @@ def ask(question, client, history=None, current_topic=""):
                      "or degree total.")
         if not_from:
             note += f" Do not use figures from {not_from}."
+        # "With a 15 BD scholarship" (CS, 3 of 9) / "a 10 BD % scholarship"
+        # (Master CS) - the model put BD on a percentage
+        note += " Write scholarship rates as percentages (e.g. 20%), never with BD."
         user_message += note
+    # The Bachelor CS tracks (Cyber Security, AI) aren't in any fee document.
+    # With no note, an AI-track fee question took the fee table's MASTER in
+    # Computer Science row as its fees (144.2 BD, 2,595.6 BD, 36 credit hours -
+    # 2 of 2), once the Master documents were added. Not for a Master question:
+    # the Master also has AI and Cyber Security specialisations.
+    if is_fee_question and not re.search(r"\bmaster", search_query, re.I) \
+            and re.search(r"\bcyber[\s-]?security\b|\bai[\s-]track\b|\bartificial\s+intelligence\s+track\b", search_query, re.I):
+        user_message += (
+            "\n\nNote: the fee documents do not list the BS Computer Science tracks (Cyber Security, AI) "
+            "separately. Say that this track's fees are not listed in the available documents and suggest "
+            "contacting ASU. Do not quote the Master in Computer Science's figures (144.2 BD per credit "
+            "hour, 2,595.6 BD per year, 36 credit hours) - they belong to the Master's degree, not to a "
+            "Bachelor track." + (" Answer in Arabic." if ARABIC_CHARS.search(question) else " Answer in English.")
+        )
     # Modules with no description anywhere (BA (Hons) Business Management,
     # BEng (Hons) Civil Engineering, part of BEng (Hons) Mechanical
     # Engineering): a module asked about gets "not described - don't infer
@@ -947,6 +975,7 @@ def ask(question, client, history=None, current_topic=""):
     else:
         answer = _fix_invented_amounts(answer, messages, user_message, client)
         answer = _fix_foreign_countries(answer, messages, user_message, client)
+        answer = _fix_percent_units(answer)
     # de-duplicate by (source, page) - multiple chunks can come from the same
     # page, but there's no need to list that page twice in the citations
     seen = set()

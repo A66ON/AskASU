@@ -748,6 +748,10 @@ STANDALONE_TRANSCRIPTIONS = {
     "Human-Resources-Track-Fees-ASU-Website.txt": "data/transcriptions/Human-Resources-Track-Fees-ASU-Website.txt",
     "Bachelor-Computer-Science-Bridging-Fees-ASU-Website.txt":
         "data/transcriptions/Bachelor-Computer-Science-Bridging-Fees-ASU-Website.txt",
+    # Master in Computer Science's Fees tab (screenshot, 2026-12-05): 144.2 x 9
+    # = 1,297.8 per semester, x 2 = 2,595.6 (= the fee table); adds the 250 BD
+    # registration and the 20% / 10% scholarships the fee table calls "N/A"
+    "Master-Computer-Science-Fees-ASU-Website.txt": "data/transcriptions/Master-Computer-Science-Fees-ASU-Website.txt",
 }
 
 

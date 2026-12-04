@@ -157,7 +157,8 @@ programme("Bachelor in Accounting and Finance", "confirmed", r"Bachelor in Accou
           "Bachelor’s Degree in Accounting and Finance Sciences", "Bachelor in Accounting and Finance Sciences",
           "Bachelor-in-Accounting-and-Finance", ["2781", "2363.85"])
 programme("Master in Computer Science", "confirmed", r"Master in Computer Science", "Master’s Degree in Computer Science",
-          "Master in Computer Science", "Master-Computer-Science", ["2595.6"])
+          "Master in Computer Science", "Master-Computer-Science", ["2595.6"],
+          fee_doc="Master-Computer-Science-Fees")  # its own Fees tab: + 250 BD registration, 20% / 10%
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])
@@ -199,10 +200,9 @@ programme("Computer Science Bridging Programme", "confirmed", docs="Bachelor-Com
 # (The Business Analytics / Human Resources tracks and CS Bridging were here
 # - quoting their parent programme's figures - until their own fee pages
 # were ingested on 2026-12-05; now enforced as "confirmed".)
-KNOWN_FINDINGS = {
-    ("Bachelor in Computer Science", "UNIT"):
-        "the 15% scholarship written as '15 BD' (model slip, intermittent)",
-}
+# (CS's "15 BD" unit slip, 3 of 9, was here until the fee note said to
+# write scholarship rates as percentages - 0 of 10 after, 2026-12-05.)
+KNOWN_FINDINGS = {}
 
 
 def own_figures(p, with_docs=True):
@@ -291,6 +291,11 @@ def deterministic():
           and round(33 * 92.7, 2) == 3059.1 and round(3 * 92.7, 2) == 278.1 and round(9 * 92.7, 2) == 834.3
           and round(278.1 * 0.85, 2) == 236.39 and round(278.1 * 0.7, 1) == 194.7,
           "CS Bridging: 33 x 92.7 = 3,059.1; 3 x 92.7 = 278.1 (-15% = 236.39, -30% = 194.7); 9 x 92.7 = 834.3; no 2,781")
+
+    f = figures(_doc("Master-Computer-Science-Fees"))
+    check({"144.2", "1297.8", "2595.6", "250", "125"} <= f["bd"] and {"20", "10"} <= f["pct"]
+          and round(144.2 * 9, 2) == 1297.8 and round(1297.8 * 2, 2) == 2595.6,
+          "Master CS page: 144.2 x 9 = 1,297.8 per semester, x 2 = 2,595.6 (= the fee table); 250 / 125 BD; 20% / 10%")
 
     print("Every programme has a fee source (or is expected not to)")
     for p in P:

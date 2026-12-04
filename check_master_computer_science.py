@@ -15,11 +15,11 @@ GP2 corpus; the brochure (-1-2) was added on 2026-12-05. Points this checks:
   - Course count: the brochure says "11 Courses" - the Applied Project
     option; the Thesis option has 10. A note gives both (the model had said
     11 for the thesis option and listed MCS691 - a prerequisite - as a course).
-  - Fees: the brochure has NO fee section. The fee table (144.2 BD per credit
-    hour, 2,595.6 BD per year, "Scholarships: N/A"), Handbook 5.2.2 (250 BHD
-    registration per semester, 125 BHD summer registration) and the fee
-    table's notes (summer 144.2 BD, max 6 hours) are the sources. A 20% / 10%
-    Master scholarship (ASU graduates / others) is in NO ingested document.
+  - Fees: the brochure has NO fee section. The programme's own website Fees
+    tab (transcribed 2026-12-05): 144.2 BD per credit hour, 1,297.8 BD per
+    semester, 2,595.6 BD per year, 250 BD registration per semester, 20%
+    (ASU graduates) / 10% (others) first semester only, summer 144.2 BD x max
+    6 + 125 BD. The fee table PDF says "Scholarships: N/A" - the own page wins.
 """
 import os
 import re
@@ -91,9 +91,15 @@ def deterministic():
           and "BHD 125 registration fee for the summer semester" in handbook, "Handbook 5.2.2: 250 / 125 BHD registration")
     check("Master Programmes" in fee and "144.2 BD, noting that the maximum hours to register is 6" in fee,
           "fee table notes: summer 144.2 BD, max 6 hours")
-    corpus = "\n".join(d["text"] for d in r._document_texts())
-    check(not re.search(r"(?i)20\s?%[^.\n]{0,80}(?:ASU graduates|graduates of ASU)", corpus),
-          "no 20% ASU-graduate Master scholarship anywhere in the corpus (known gap)")
+    # the programme's own Fees tab (website screenshot, 2026-12-05)
+    page = _doc("Master-Computer-Science-Fees")
+    check("fees for the first semester: 1,297.8 BD" in page and "total estimated tuition fees per year: 2,595.6 BD" in page
+          and "semester registration fees: 250 BD" in page, "own fee page: 1,297.8 per semester, 2,595.6 per year, 250 BD")
+    check("FIRST SEMESTER ONLY" in page and "20% for graduates of ASU" in page and "10% for other applicants" in page,
+          "own fee page: 20% (ASU graduates) / 10% (others), first semester only")
+    lines = dict((l, ls) for l, ls, *_ in r.programme_fee_lines("Are there scholarships for the Master in Computer Science?"))
+    check(list(lines) == ["Master in Computer Science"] and any("20%" in x for x in lines["Master in Computer Science"]),
+          "a Master CS fee question gets its own page's lines (with the scholarships), not the fee table's 'N/A'")
 
 
 def live(runs=3):
@@ -126,7 +132,10 @@ def live(runs=3):
     ask("How much does the Master in Computer Science cost, including registration fees?",
         lambda a: all(x in re.sub(r"[\s, ]", "", a) for x in ("2595.6", "250")), "fees: 2,595.6 BD/year + 250 BD registration")
     ask("Are there scholarships for the Master in Computer Science?",
-        lambda a: not re.search(r"\b(?:20|10)\s?%", a), "scholarships: no invented 20% / 10%")
+        lambda a: re.search(r"\b20\s?%", a) and re.search(r"\b10\s?%", a) and re.search(r"first semester", a, re.I)
+        and not re.search(r"\b(?:10|20)\s*BD\b", a), "scholarships: 20% / 10%, first semester only")
+    ask("What are the summer fees for the Master in Computer Science?",
+        lambda a: all(x in a for x in ("144.2", "125")) and re.search(r"\b6\b|six", a), "summer: 144.2 BD, max 6 hours, 125 BD")
     ask("What career paths does the Master in Computer Science lead to?",
         lambda a: all(norm(c) in norm(a) for c in CAREERS), "careers: the brochure's 10")
     ask("What are the entry requirements for the Master in Computer Science?",
