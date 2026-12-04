@@ -687,6 +687,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # -Brochure / -Study-Plan; "Managment" [sic] is ASU's own filename spelling
     "BA-Hons-Business-Managment": "BA Hons Business Management",
     "BEng-Hons-Civil-Engineering": "BEng Hons Civil Engineering",
+    "BEng-Hons-Mechanical-Engineering": "BEng Hons Mechanical Engineering",
 }
 
 
@@ -1013,6 +1014,19 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"Career Paths"),
         "BEng-Hons-Civil-Engineering",
     ),
+    # and BEng (Hons) Mechanical Engineering, same shape
+    (
+        re.compile(r"(?=.*\bmechanical\s+engineering\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer|cats|internship)\b)", re.I),
+        re.compile(r"\bASU_[S456]_[A-Z]{3}\b"),
+        "BEng-Hons-Mechanical-Engineering-Study-Plan",
+    ),
+    (
+        re.compile(r"(?=.*\bmechanical\s+engineering\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "BEng-Hons-Mechanical-Engineering",
+    ),
 ]
 
 
@@ -1156,8 +1170,8 @@ def dual_award_fee_rows(text):
     names = []
     if re.search(r"\bbusiness\s+management\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES[BM_PREFIX])
-    if re.search(r"\bcivil\s+engineering\b", text, re.I):
-        names.append(_DUAL_AWARD_FEE_NAMES["BEng-Hons-Civil-Engineering"])
+    if re.search(r"\b(?:civil|mechanical)\s+engineering\b", text, re.I):
+        names.append(_DUAL_AWARD_FEE_NAMES["BEng-Hons-Civil-Engineering"])  # one shared set of BEng rows
     # "hons" also appears in "BA (Hons) Business Management" and "BEng (Hons)"
     other_hons = re.sub(r"\b(?:ba|beng)\s*\(?hon(?:ou?r)?s\)?", " ", text, flags=re.I)
     if re.search(r"\bllb\b|\bhons\b|\bhonours\b", other_hons, re.I):
@@ -1239,52 +1253,174 @@ def programme_fee_lines(text):
     return found
 
 
+def asu_codes_named_by_title(question):
+    """ASU_n_XXX codes of modules the question names by TITLE, when it also
+    names the programme (BA (Hons) Business Management, either BEng).
+    Asked "What is Introduction to Mechanical Engineering about in the BEng
+    Mechanical Engineering?", retrieval missed the descriptor page and the
+    model said the description wasn't there (3 of 3); same for "Engineering
+    Mathematics and Modelling" in Civil Engineering. Titles must be 2+ words,
+    and the longest match wins ("Advanced Engineering Mathematics and
+    Modelling" is not also "Engineering Mathematics and Modelling")."""
+    q = f" {_title_key(question)} "
+    titles = {}
+    for trigger, modules in ((r"\bbusiness\s+management\b", asu_modules_by_programme().get(BM_PREFIX, {})),
+                             (r"\bcivil\s+engineering\b", civil_engineering_modules()),
+                             (r"\bmechanical\s+engineering\b",
+                              {**described_asu_modules(), **mechanical_engineering_modules()})):
+        if re.search(trigger, question, re.I):
+            for code, title in modules.items():
+                key = _title_key(title.split(" Or ")[0])
+                if len(key.split()) >= 2 and f" {key} " in q:
+                    titles.setdefault(key, set()).add(code)
+    keep = [k for k in titles if not any(k != other and k in other for other in titles)]
+    return {code for k in keep for code in titles[k]}
+
+
 def asu_code_matches(question, chunks=None):
     """Chunks that print an ASU_n_XXX module code given in the question."""
     codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
+    codes |= asu_codes_named_by_title(question)
     if not codes:
         return []
+    # also the descriptor's code for the same module (ASU_5_EDE -> ASU_5_END)
+    codes |= {_MODULE_CODE_ALIASES[c] for c in codes if c in _MODULE_CODE_ALIASES}
     chunks = chunks if chunks is not None else load_all_chunks()
     return [c for c in chunks
             if codes & {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(c["text"])}]
 
 
 CE_PREFIX = "BEng-Hons-Civil-Engineering"
+ME_PREFIX = "BEng-Hons-Mechanical-Engineering"
+
+# Codes that differ between a study plan and the descriptor document that
+# describes the same module: the BEng (Hons) Mechanical Engineering plan says
+# ASU_5_EDE Engineering Design / ASU_5_INS Internship where its descriptors
+# say ASU_5_END / ASU_5_INT, and both BEng plans put the university (HEC)
+# requirements at Level 4 (ASU_4_BCH) where the descriptors use Level S
+# (ASU_S_BCH). Same title, same module.
+_MODULE_CODE_ALIASES = {
+    "ASU_5_EDE": "ASU_5_END",
+    "ASU_5_INS": "ASU_5_INT",
+    "ASU_4_BCH": "ASU_S_BCH",
+    "ASU_4_HUR": "ASU_S_HUR",
+    "ASU_4_ALA": "ASU_S_ALA",
+    "ASU_4_ALN": "ASU_S_ALN",
+}
 
 
-def civil_engineering_modules():
-    """{code: title} from the BEng (Hons) Civil Engineering study plan (its
-    transcription writes one row per line: "Year 2, Semester 1: ASU_4_EMM
-    Engineering Mathematics and Modelling - 20 CATS, ...")."""
+def _transcribed_plan_modules(prefix):
+    """{code: title} from a transcribed study plan, which writes one row per
+    line: "Year 2, Semester 1: ASU_4_EMM Engineering Mathematics and
+    Modelling - 20 CATS, ..." (BEng programmes)."""
     for doc in _document_texts():
-        if doc["source"].startswith(CE_PREFIX) and "Study-Plan" in doc["source"]:
+        if doc["source"].startswith(prefix) and "Study-Plan" in doc["source"]:
             return {m.group(1): m.group(2).strip()
                     for m in re.finditer(r"(?m)^Year \d, (?:Semester \d|Summer): (ASU_[S456]_[A-Z]{3}) (.+?) - \d+ CATS",
                                          doc["text"])}
     return {}
 
 
+def civil_engineering_modules():
+    return _transcribed_plan_modules(CE_PREFIX)
+
+
+def mechanical_engineering_modules():
+    return _transcribed_plan_modules(ME_PREFIX)
+
+
+_described_asu_cache = None
+
+
+def described_asu_modules():
+    """{code: title} for every ASU_n_XXX module that has a description: a
+    heading "Title (ASU_4_DAP)" in a descriptor document (OCR spacing like
+    "ASU_4 DAP" / "ASU_5_ AMM" normalised). The LLB descriptors have titles
+    only, no codes - they're handled by title where needed."""
+    global _described_asu_cache
+    if _described_asu_cache is None:
+        found = {}
+        for doc in _document_texts():
+            if re.search(r"Descriptor|Description", doc["source"]):
+                for m in re.finditer(r"(?m)^[ \t]*([A-Z][^\n()]{2,80}?)[ \t]*\(ASU[ _]?([S456])[ _]+([A-Z0-9]{3})\)[ \t]*$",
+                                     doc["text"]):
+                    found.setdefault(_asu_code(m.group(2), m.group(3)), m.group(1).strip())
+        _described_asu_cache = found
+    return _described_asu_cache
+
+
+def _is_described(code):
+    described = described_asu_modules()
+    return code in described or _MODULE_CODE_ALIASES.get(code) in described
+
+
 def _programmes_without_descriptors():
     """[(programme name, trigger regex, {code: title} of its modules that are
-    described NOWHERE in the corpus)]. Neither programme has a module-
-    descriptor document:
-    - BA (Hons) Business Management: ASU never published one (confirmed
-      with Omar). Excluded: the foundation modules it shares with the LLB by
-      code (ASU_S_IEN Intermediate English, ...), which the LLB descriptors
-      describe.
+    described NOWHERE in the corpus, extra warning or None)]:
+    - BA (Hons) Business Management: ASU never published descriptors
+      (confirmed with Omar). Its foundation modules shared with the LLB by
+      code (ASU_S_IEN Intermediate English, ...) are described there.
     - BEng (Hons) Civil Engineering: the site's "Module Descriptors" link
-      serves the OLD curriculum, whose modules (ASU_S_MA1 Mathematics 1, ...)
-      are different modules from the new plan's - not ingested. Excluded:
-      the university (HEC) requirements Bahrain Civilisation and History,
-      Human Rights and Arabic Language, which the LLB descriptors describe
-      under the same titles."""
+      serves the OLD curriculum - not ingested. The HEC requirements are
+      described (LLB descriptors by title; Mechanical's by code), and so are
+      the modules it shares by code AND title with Mechanical Engineering
+      (ASU_4_EMM, ASU_5_AMM, ASU_5_INS -> ASU_5_INT).
+    - BEng (Hons) Mechanical Engineering: its descriptor document is the old
+      curriculum's but most codes carried over; 10 of the plan's modules
+      (the Foundation year, ASU_4_SMM, ASU_4_FMT, ASU_6_IGP, ASU_6_GGP) have
+      no description. The document also describes OLD modules that aren't
+      in the plan (Project ASU_6_PRO, ...) - the model must not pass those
+      off as the new ones."""
     modules = asu_modules_by_programme()
     llb = modules.get("LLB-Hons-Law", {})
     bm = {code: title for code, title in modules.get(BM_PREFIX, {}).items() if code not in llb}
     ce = {code: title for code, title in civil_engineering_modules().items()
-          if code not in ("ASU_4_BCH", "ASU_4_HUR", "ASU_4_ALA", "ASU_4_ALN")}
-    return [("BA (Hons) Business Management", r"\bbusiness\s+management\b", bm),
-            ("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", ce)]
+          if code not in ("ASU_4_BCH", "ASU_4_HUR", "ASU_4_ALA", "ASU_4_ALN") and not _is_described(code)}
+    me = {code: title for code, title in mechanical_engineering_modules().items() if not _is_described(code)}
+    old_me = ", ".join(f"{title} ({code})" for code, title in outdated_mechanical_descriptions().items())
+    return [("BA (Hons) Business Management", r"\bbusiness\s+management\b", bm, None),
+            ("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", ce, None),
+            ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", me,
+             "The Mechanical Engineering module descriptor document also describes modules that are NOT in "
+             f"the current study plan - {old_me} - which are different modules: do not use their "
+             "descriptions for this one, even if the names sound similar.")]
+
+
+def outdated_mechanical_descriptions():
+    """{code: title} of modules the Mechanical Engineering descriptor document
+    describes that are NOT in its current study plan (old curriculum)."""
+    # every code printed in the plan - "ASU_4_ALA ... Or ASU_4_ALN ..." is one row
+    plan = {_asu_code(m.group(1), m.group(2))
+            for doc in _document_texts() if doc["source"].startswith(ME_PREFIX) and "Study-Plan" in doc["source"]
+            for m in ASU_MODULE_CODE.finditer(doc["text"])}
+    plan_aliases = plan | {_MODULE_CODE_ALIASES.get(c) for c in plan}
+    old = {}
+    for doc in _document_texts():
+        if doc["source"].startswith(ME_PREFIX) and "Description" in doc["source"]:
+            for m in re.finditer(r"(?m)^[ \t]*([A-Z][^\n()]{2,80}?)[ \t]*\(ASU[ _]?([S456])[ _]+([A-Z0-9]{3})\)[ \t]*$",
+                                 doc["text"]):
+                code = _asu_code(m.group(2), m.group(3))
+                if code not in plan_aliases:
+                    old.setdefault(code, m.group(1).strip())
+    return old
+
+
+def outdated_modules_asked(question, programme_text=""):
+    """[(code, title)] of old-curriculum Mechanical Engineering modules the
+    question asks about (by code, or by title when Mechanical Engineering
+    is named)."""
+    old = outdated_mechanical_descriptions()
+    asked = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)} & set(old)
+    if re.search(r"\bmechanical\s+engineering\b", f"{question} {programme_text}", re.I):
+        q = f" {_title_key(question)} "
+        # by title only if distinctive: 2+ words, and not part of a CURRENT
+        # module's title - "Project" (ASU_6_PRO) is inside "Group Design
+        # Graduation Project" and must not fire on a question about that one
+        current = [_title_key(t) for t in mechanical_engineering_modules().values()]
+        asked |= {code for code, title in old.items()
+                  if len(_title_key(title).split()) >= 2 and f" {_title_key(title)} " in q
+                  and not any(_title_key(title) in c for c in current)}
+    return [(code, old[code]) for code in sorted(asked)]
 
 
 def undescribed_modules(question, programme_text=""):
@@ -1295,13 +1431,18 @@ def undescribed_modules(question, programme_text=""):
     question, or its title is and the question/topic names its programme."""
     asked_codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
     found = []
-    for programme, trigger, own in _programmes_without_descriptors():
+    for programme, trigger, own, _ in _programmes_without_descriptors():
         asked = asked_codes & set(own)
         if re.search(trigger, f"{question} {programme_text}", re.I):
             q = f" {_title_key(question)} "
             asked |= {code for code, title in own.items() if f" {_title_key(title)} " in q}
         found += [(programme, code, own[code]) for code in sorted(asked)]
     return found
+
+
+def programme_module_warning(programme):
+    """The extra warning for a programme without descriptors, or None."""
+    return next((w for p, _, _, w in _programmes_without_descriptors() if p == programme), None)
 
 
 def undescribed_business_management_modules(question, programme_text=""):
@@ -1350,6 +1491,7 @@ _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-An
 # Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
 # and finance") and the brochures cover the same subject.
+_ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechanical-Engineering")
 _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
@@ -1382,10 +1524,13 @@ _PROGRAM_FAMILIES = [
     # says "hons", and the first match picks the family
     (("business management",),
      "BA-Hons-Business-Managment", _BUSINESS_FAMILY_PREFIXES, True),
-    # also before the LLB: "BEng (Hons) Civil Engineering" says "hons". A
-    # family of one (no similarly-named programme yet) - promotes its chunks.
+    # also before the LLB: "BEng (Hons) ... Engineering" says "hons". The two
+    # BEng programmes share a template, codes (ASU_S_APM, ASU_4_EMM, ...)
+    # and the brochure wording, so naming one demotes the other.
     (("civil engineering",),
-     "BEng-Hons-Civil-Engineering", ("BEng-Hons-Civil-Engineering",), True),
+     "BEng-Hons-Civil-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
+    (("mechanical engineering",),
+     "BEng-Hons-Mechanical-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
     (("llb", "hons"),
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),
@@ -1550,7 +1695,11 @@ def retrieve(question, top_k=5):
     """Combined retrieval: exact course-code matches first, then
     keyword-guaranteed policy phrases, then semantic matches, de-duplicated
     by (source, page, text)."""
-    exact = exact_code_matches(question) + asu_code_matches(question)
+    # ASU_n_XXX matches first: they only fire on an explicit module code or a
+    # module title plus its programme's name, so they're the more specific -
+    # "Mathematics 1 in BEng (Hons) Mechanical Engineering" also matches the
+    # CS programmes' CSC 101 "Mathematics 1", whose chunks filled the context.
+    exact = asu_code_matches(question) + exact_code_matches(question)
     keyword_guaranteed = keyword_guaranteed_matches(question)
     semantic = semantic_matches(question, top_k=top_k)
 

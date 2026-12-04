@@ -52,6 +52,7 @@ FULL_OCR_PAGES = {
 # kept and only the lines holding "(cid:" are dropped.
 TEXT_LAYER_PAGES = {
     "BEng-Hons-Civil-Engineering-Brochure.pdf": {1},
+    "BEng-Hons-Mechanical-Engineering-Brochure.pdf": {1},  # same template, same badge strip
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
@@ -220,6 +221,9 @@ def text_page_by_cells(page):
 TRANSCRIBED_PAGES = {
     "All-Programmes-Taught-in-English2.pdf": {1: "data/transcriptions/All-Programmes-Taught-in-English2.txt"},
     "BEng-Hons-Civil-Engineering-Study-Plan.pdf": {1: "data/transcriptions/BEng-Hons-Civil-Engineering-Study-Plan.txt"},
+    # same kind of page (231 images, no text layer); the plan prints
+    # "ASU_S_ ELA" with a stray space - transcribed as ASU_S_ELA
+    "BEng-Hons-Mechanical-Engineering-Study-Plan.pdf": {1: "data/transcriptions/BEng-Hons-Mechanical-Engineering-Study-Plan.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

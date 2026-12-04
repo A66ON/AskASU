@@ -18,6 +18,8 @@ from retrieve import (
     described_codes,
     undescribed_business_management_modules,
     undescribed_modules,
+    programme_module_warning,
+    outdated_modules_asked,
     business_management_plan_reference,
     dual_award_fee_rows,
     programme_fee_lines,
@@ -331,7 +333,10 @@ business management never means the LLB.
 
 ASU also has a "BEng (Hons) Civil Engineering" (taught in English, a Dual Award with \
 London South Bank University, module codes like ASU_6_IDP). Use "BEng (Hons) Civil \
-Engineering" when the student says civil engineering; "BEng (Hons)" never means the LLB.
+Engineering" when the student says civil engineering; "BEng (Hons)" never means the LLB. \
+Likewise there is a "BEng (Hons) Mechanical Engineering" (same college, same kind of \
+module codes) - a different programme from Civil Engineering; name whichever one the \
+student means.
 
 Always write both the TOPIC and the QUESTION in English, even when the student \
 wrote in Arabic or another language - translate faithfully, without adding or \
@@ -687,18 +692,22 @@ def ask(question, client, history=None, current_topic=""):
     # Asked "How many courses is Civil Engineering?", the model counted the
     # plan's rows itself and gave 28, 29 or 24 depending on the run. Decided
     # with Omar (2026-12-04): say the count is unconfirmed until ASU replies.
-    if (re.search(r"\bcivil\s+engineering\b", search_query, re.I)
-            and re.search(r"\b(?:how\s+many|number\s+of|count|total)\b", search_query, re.I)
-            and re.search(r"\b(?:courses?|modules?|subjects?|classes)\b", search_query, re.I)):
-        user_message += (
-            "\n\nNote: the number of courses in the BEng (Hons) Civil Engineering is not confirmed by the "
-            "available documents. The programme brochure says 49 courses, but that does not match the "
-            "current study plan, which prints no total: it lists 24 modules worth 20 CATS each (480 CATS "
-            "in all) plus four 0-CATS requirements (Bahrain Civilisation and History, Human Rights, "
-            "Arabic Language, and the Year 3 Internship). Say that the exact number of courses is not "
-            "confirmed, give both of these, and suggest confirming with the College of Engineering. Do "
-            "not state a single course count as fact."
-        )
+    # Same for BEng (Hons) Mechanical Engineering, whose brochure says "32
+    # Courses" (also the old curriculum's) against the same 24 + 4 layout.
+    is_count_question = (re.search(r"\b(?:how\s+many|number\s+of|count|total)\b", search_query, re.I)
+                         and re.search(r"\b(?:courses?|modules?|subjects?|classes)\b", search_query, re.I))
+    for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", 49),
+                                               ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", 32)):
+        if is_count_question and re.search(trigger, search_query, re.I):
+            user_message += (
+                f"\n\nNote: the number of courses in the {programme} is not confirmed by the "
+                f"available documents. The programme brochure says {brochure_count} courses, but that does "
+                "not match the current study plan, which prints no total: it lists 24 modules worth 20 CATS "
+                "each (480 CATS in all) plus four 0-CATS requirements (Bahrain Civilisation and History, "
+                "Human Rights, Arabic Language, and the Year 3 Internship). Say that the exact number of "
+                "courses is not confirmed, give both of these, and suggest confirming with the College of "
+                "Engineering. Do not state a single course count as fact."
+            )
     # Asked "What are the entry requirements for Business Management?", the
     # model gave only the Foundation / Year 1 route in 5 of 9 runs and called
     # Level 4 "the fourth year" in 2 - the brochure lists two routes, and the
@@ -738,20 +747,34 @@ def ask(question, client, history=None, current_topic=""):
         if not_from:
             note += f" Do not use figures from {not_from}."
         user_message += note
-    # Programmes with no module descriptors (BA (Hons) Business Management,
-    # BEng (Hons) Civil Engineering): a module asked about gets "not
-    # described - don't infer from the title".
-    for programme in sorted({p for p, _, _ in undescribed_modules(retrieval_question, programme_text=search_query)}):
-        names = ", ".join(f"{code} ({title})" for p, code, title in
-                          undescribed_modules(retrieval_question, programme_text=search_query) if p == programme)
+    # Modules with no description anywhere (BA (Hons) Business Management,
+    # BEng (Hons) Civil Engineering, part of BEng (Hons) Mechanical
+    # Engineering): a module asked about gets "not described - don't infer
+    # from the title".
+    undescribed = undescribed_modules(retrieval_question, programme_text=search_query)
+    for programme in sorted({p for p, _, _ in undescribed}):
+        names = ", ".join(f"{code} ({title})" for p, code, title in undescribed if p == programme)
         user_message += (
             f"\n\nNote: {names} is a module of the {programme}. The available documents have no "
-            "module descriptions for this programme - they give only each module's title, code, "
-            "level, credits and place in the study plan. If asked what the module is about or "
-            "covers, say clearly that its content is not described in the available material (you "
-            "may give its code, level, credits and year/semester). Do not infer its content from "
-            "its title, from the programme brochure's general aims, or from similarly named "
-            "courses in other programmes."
+            "description of this module - only its title, code, level, credits and place in the "
+            "study plan. If asked what the module is about or covers, say clearly that its content "
+            "is not described in the available material (you may give its code, level, credits and "
+            "year/semester). Do not infer its content from its title, from the programme brochure's "
+            "general aims, or from similarly named courses in other programmes."
+        )
+        warning = programme_module_warning(programme)
+        if warning:
+            user_message += " " + warning
+    # Old-curriculum modules the Mechanical Engineering descriptor document
+    # still describes (Project ASU_6_PRO, Mathematics 1, ...): the description
+    # is real, but the module isn't in the current plan.
+    outdated = outdated_modules_asked(retrieval_question, programme_text=search_query)
+    if outdated:
+        names = ", ".join(f"{title} ({code})" for code, title in outdated)
+        user_message += (
+            f"\n\nNote: {names} is described in the BEng (Hons) Mechanical Engineering module "
+            "descriptor document, but it is NOT in the programme's current study plan. If you give "
+            "its description, say clearly that this module is not in the current study plan."
         )
 
     # include recent conversation turns so the model keeps track of what's
