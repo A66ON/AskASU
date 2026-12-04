@@ -24,7 +24,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 CELL_OCR_PAGES = {
     "Bachelor-of-Accounting-3-5.pdf": None,
     "Bachelor-in-Law-AR-3-4.pdf": None,
-    "LLB-Hons-Law-.pdf": {3},
+    "LLB-Hons-Law-Study-Plan.pdf": None,  # replaced the old single LLB-Hons-Law-.pdf (its page 3)
     "Bachelor-of-Interior-Design-3-6.pdf": None,
     "Bachelor-of-Graphic-Design-3-6.pdf": None,
     "Bachelor-of-Political-Science-3-5.pdf": None,
@@ -39,6 +39,7 @@ CELL_OCR_PAGES = {
 # codes ("LAWO21") and the LLB's level column, so 300 it is - with single-line
 # cells read in single-line mode, which gets the numerals right at 300 too.
 CELL_OCR_RESOLUTION = 300
+UNREADABLE_FONT_THRESHOLD = 20  # "(cid:N)" tokens on one page before it's OCR'd instead (see extract_pdf)
 DASH_MAX_WIDTH = 13 # points: an image this narrow is a dash, not a word (see ocr_page_by_cells)
 ROW_TOLERANCE = 5   # points: images outside a table whose vertical centres are this close are on the same line
 
@@ -181,6 +182,15 @@ def extract_pdf(filepath):
             if not text or len(text.strip()) < 50:
                 ocr_text = ocr_page(page)
                 if ocr_text and len(ocr_text.strip()) > len((text or "").strip()):
+                    text = ocr_text
+            elif text.count("(cid:") > UNREADABLE_FONT_THRESHOLD:
+                # The page HAS a text layer, but in a font with no mapping
+                # back to real characters, so words come out as "(cid:310)
+                # (cid:309)..." - 36 to 767 such tokens per page against
+                # ~300-400 words in the new LLB descriptors. OCR of the same
+                # page reads cleanly, so it replaces the text layer.
+                ocr_text = ocr_page(page)
+                if ocr_text and ocr_text.count("(cid:") == 0:
                     text = ocr_text
             if text:
                 pages_data.append({

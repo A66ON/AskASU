@@ -681,6 +681,9 @@ _PROGRAM_LABEL_OVERRIDES = {
     "BS-in-Computer-science-AI-track": "Bachelor of Computer Science AI Track",
     "Business-Analytics-Track": "Bachelor of Business Administration Business Analytics Track",
     "Human-Resources-Track": "Bachelor of Business Administration Human Resources Track",
+    # the LLB's -Brochure / -Study-Plan / -Descriptors files (which replaced
+    # the single LLB-Hons-Law-.pdf) keep that file's label
+    "LLB-Hons-Law": "LLB Hons Law",
 }
 
 
@@ -881,6 +884,18 @@ _KEYWORD_GUARANTEED_PHRASES = [
             re.I,
         ),
         re.compile(r"bookstore sells all required textbooks", re.I),
+    ),
+    # The LLB (Hons) Law study plan is laid out by Level (S, 4, 5, 6) rather
+    # than "Year N - First Semester", so no semester reference is built for
+    # it, and semantic search preferred module-descriptor pages: "What modules
+    # are in Level 6 of the LLB (Hons) Law?" got "not in the material". An LLB
+    # question about its levels / years / modules / study plan always gets
+    # the study-plan chunks - matched by the LLB module codes ("ASU_6_LAN"),
+    # which only the study plan prints. (Matching its column header instead
+    # caught only the first of its two chunks, so Levels 5-6 were missing.)
+    (
+        re.compile(r"(?=.*\b(?:llb|hons)\b)(?=.*\b(?:levels?|years?|modules|study\s+plan|foundation)\b)", re.I),
+        re.compile(r"\bASU[ _]?[S456][ _]+[A-Z0-9]{3}\b"),
     ),
 ]
 
