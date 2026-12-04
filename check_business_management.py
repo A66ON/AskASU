@@ -55,6 +55,17 @@ def deterministic():
     check(not any(s.startswith("BA-Hons") for s, _ in sources("LLB (Hons) Law — What modules are in Level 6?")),
           "an LLB question doesn't pull in Business Management chunks")
 
+    print("Dual Award fee rows")
+    rows = r.dual_award_fee_rows
+    check(list(rows("How much does the LLB (Hons) Law cost?")) == ["LLB (Hons) Law"]
+          and len(rows("How much does the LLB (Hons) Law cost?")["LLB (Hons) Law"]) == 7,
+          "LLB cost question gets the LLB's 7 fee rows")
+    check(sorted(rows("LLB vs BA (Hons) Business Management fees")) == ["BA (Hons) Business Management", "LLB (Hons) Law"],
+          "a comparison gets both programmes' rows")
+    check(not rows("BEng (Hons) Civil Engineering fees") and not rows("Bachelor in Law - how much does it cost?"),
+          "not for BEng (Hons) or the Arabic-taught Bachelor in Law")
+    check(not rows("What are the entry requirements for LLB?"), "not for a non-fee question")
+
 
 # Phrases that mean "this content isn't in the documents" (English / Arabic).
 NOT_DESCRIBED = re.compile(
@@ -79,13 +90,22 @@ def live(runs=3):
                   f"says not described, no invented description: {question[:45]}... run {run + 1}")
             if failures and failures[-1].startswith("says not described"):
                 print("        answer was:", answer)
-    for run in range(runs):
-        answer = chat.ask("How much does the BA Business Management programme cost?", client)[0]
-        # the model writes "6 240" with a narrow no-break space (U+202F) -
-        # strip every kind of space, not just " "
-        digits = re.sub(r"[\s,  ]", "", answer)
-        check("6240" in digits and "5760" in digits and "92.7" not in digits,
-              f"fees: 6,240 BD first year and 5,760 BD Years 2-4 - run {run + 1}")
+    # Both Dual Award programmes: both year bands and all six scholarship
+    # figures, nothing computed (no 4-year total, no 92.7 BD rate borrowed
+    # from a neighbouring programme).
+    every_figure = ["6240", "5760", "4680", "4992", "5304", "4320", "4608", "4896"]
+    for question in ("How much does the BA Business Management programme cost?",
+                     "How much does the LLB (Hons) Law cost?"):
+        for run in range(runs):
+            answer = chat.ask(question, client)[0]
+            # the model writes "6 240" with a narrow no-break space (U+202F) -
+            # strip every kind of space, not just " "
+            digits = re.sub(r"[\s,  ]", "", answer)
+            missing = [f for f in every_figure if f not in digits]
+            computed = [f for f in ("23520", "92.7") if f in digits]
+            check(not missing and not computed,
+                  f"fees, both year bands + all tiers: {question[:40]}... run {run + 1}"
+                  + (f" (missing {missing}, computed {computed})" if missing or computed else ""))
 
 
 if __name__ == "__main__":

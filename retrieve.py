@@ -1111,6 +1111,45 @@ def business_management_plan_reference():
     )
 
 
+# Dual Award programmes whose fee-table rows come in two year bands (first
+# year; Years 2-4), each with three scholarship tiers: source prefix -> the
+# name the fee transcription uses on each of its rows.
+_DUAL_AWARD_FEE_NAMES = {
+    "LLB-Hons-Law": "LLB (Hons) Law",
+    BM_PREFIX: "BA (Hons) Business Management",
+}
+FEE_QUESTION = re.compile(
+    r"\b(?:fees?|costs?|tuition|price|pay|paying|scholarships?|how\s+much|expensive|afford)\b", re.I)
+
+
+def dual_award_fee_rows(text):
+    """{programme name: [fee-table rows]} for the Dual Award programmes that
+    `text` names, read from the transcribed fee table, or {} if `text`
+    isn't a fee question. Asked "How much does the LLB (Hons) Law cost?",
+    the model had the right chunk but gave only the first-year band in 3 of
+    5 runs and said the first-year fee applies to every year in 2 (0 of 5
+    complete); Business Management's answers dropped the scholarship tiers
+    in 5 of 7."""
+    if not FEE_QUESTION.search(text):
+        return {}
+    # matched directly rather than via _detect_program_prefix, which picks one
+    # family - "LLB vs BA (Hons) Business Management fees" needs both
+    names = []
+    if re.search(r"\bbusiness\s+management\b", text, re.I):
+        names.append(_DUAL_AWARD_FEE_NAMES[BM_PREFIX])
+    # "hons" also appears in "BA (Hons) Business Management" and "BEng (Hons)"
+    other_hons = re.sub(r"\b(?:ba|beng)\s*\(?hon(?:ou?r)?s\)?", " ", text, flags=re.I)
+    if re.search(r"\bllb\b|\bhons\b|\bhonours\b", other_hons, re.I):
+        names.append(_DUAL_AWARD_FEE_NAMES["LLB-Hons-Law"])
+    fee_text = next((d["text"] for d in _document_texts() if d["source"].startswith("All-Programmes-Taught-in-English")), "")
+    rows = {}
+    for name in names:
+        lines = [line.strip() for line in fee_text.splitlines() if name in line]
+        if lines:
+            rows[name] = lines
+    return rows
+
+
 def asu_code_matches(question, chunks=None):
     """Chunks that print an ASU_n_XXX module code given in the question."""
     codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}

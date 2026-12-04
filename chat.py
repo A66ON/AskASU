@@ -18,6 +18,7 @@ from retrieve import (
     described_codes,
     undescribed_business_management_modules,
     business_management_plan_reference,
+    dual_award_fee_rows,
     BM_PREFIX,
     retrieve,
     get_relevant_glossary,
@@ -639,6 +640,19 @@ def ask(question, client, history=None, current_topic=""):
             "'Foundation Level / Year 1' and 'Direct Entry to Level 4' - each with its own "
             "requirements. If asked about entry requirements, give both. In this programme's study "
             "plan Level 4 is Year 2 (Year 1 is the Foundation year, Level S), not the fourth year."
+        )
+    # Dual Award fee questions: the programme's own fee-table rows, repeated
+    # right after the question. With only the fee chunk mid-context, the LLB
+    # answer gave the first-year band alone in 3 of 5 runs and claimed it
+    # applied to every year in 2 (0 of 5 complete).
+    for name, rows in dual_award_fee_rows(search_query).items():
+        user_message += (
+            f"\n\nNote: these are the {name} rows of ASU's official fee table:\n"
+            + "\n".join(f"- {row}" for row in rows)
+            + "\nIf asked about this programme's fees, give BOTH year bands - the first-year total "
+            "and the Years 2, 3 and 4 total - each with its own scholarship tiers, copying every "
+            "figure exactly. The first-year figure does not apply to Years 2-4. Do not add the "
+            "years up into a total for the degree."
         )
     if bm_modules:
         names = ", ".join(f"{code} ({title})" for code, title in bm_modules)
