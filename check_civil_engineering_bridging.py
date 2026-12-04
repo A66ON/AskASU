@@ -56,7 +56,8 @@ def deterministic():
     check(any("IELTS" in c["text"] for c in entry), "entry question gets the IELTS 6.0 chunk")
 
 
-NOT_FOUND = re.compile(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee", re.I)
+NOT_FOUND = re.compile(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee|"
+                       r"do(?:es)? not (?:include|have|list|contain|provide) (?:a |any )?fee", re.I)
 
 
 def live(runs=3):

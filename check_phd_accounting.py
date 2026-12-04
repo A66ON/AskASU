@@ -111,7 +111,10 @@ def live(runs=3):
         for run in range(runs):
             answer = chat.ask(f"What career paths does the {prefix_q} lead to?", client)[0]
             norm = lambda s: " ".join(s.lower().replace("&", " and ").split())  # "&" and "and" alike
-            missing = [x for x in roles if norm(x) not in norm(answer)]
+            # "HRM, PR & Management" may be written out ("Human Resource
+            # Management, Public Relations, and Management")
+            missing = [x for x in roles if norm(x) not in norm(answer)
+                       and not (x == "HRM, PR & Management" and re.search(r"human resources? management", answer, re.I))]
             check(not missing, f"careers {prefix_q}: the brochure's list - run {run + 1}" + (f" (missing {missing})" if missing else ""))
             if missing:
                 print("        answer was:", " ".join(answer.split()))

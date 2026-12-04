@@ -706,9 +706,13 @@ def ask(question, client, history=None, current_topic=""):
     if undescribed:
         user_message += (
             f"\n\nNote: there is no course description for {', '.join(undescribed)} in ASU's documents - "
-            "only what the context shows (its title, prerequisite and place in the study plan). If "
-            "asked what the course covers, say that its content isn't described in the available "
-            "material; do not infer it from the title or from other courses."
+            "only what the context shows (its title, prerequisite and place in the study plan). "
+            "Whenever the student asks about the course (what it is or what it covers), give those "
+            "details and say that its content isn't described in the available material; do not "
+            "infer it from the title or from other courses."
+            # "What is MCS625?" got title / semester / credits but no word that
+            # the content is undescribed (2 of 3) - the note used to say "if
+            # asked what the course covers" only
         )
     # Same risk, whole programme: ASU never published module descriptors for
     # the BA (Hons) Business Management, so the documents give each module's
@@ -723,6 +727,23 @@ def ask(question, client, history=None, current_topic=""):
     # Courses" (also the old curriculum's) against the same 24 + 4 layout.
     is_count_question = (re.search(r"\b(?:how\s+many|number\s+of|count|total)\b", search_query, re.I)
                          and re.search(r"\b(?:courses?|modules?|subjects?|classes)\b", search_query, re.I))
+    # Master in Computer Science: the brochure's "11 Courses" is the Applied
+    # Project option's count; the Thesis option has 10. Asked about the
+    # thesis option, the model said 11 and listed "MCS691" in Year 2 Semester
+    # 2 - it read the prerequisite "MCS691 + Pass 75% of the study plan
+    # courses" as a course.
+    if is_count_question and re.search(r"\bmaster", search_query, re.I) \
+            and re.search(r"\bcomputer\s+science\b", search_query, re.I):
+        user_message += (
+            "\n\nNote: the Master in Computer Science has two options with different course counts (36 credit "
+            "hours either way). Applied Project option: 11 courses - Year 1: MCS691, MCS611, MCS612, MCS613, "
+            "MCS624, MCS631; Year 2 Semester 1: MCS625, MCS642 and one elective; Year 2 Semester 2: one "
+            "elective and MCS698 Applied Project (6 credit hours). Thesis option: 10 courses - the same six in "
+            "Year 1; Year 2 Semester 1: MCS642 and two electives; Year 2 Semester 2: MCS699 Thesis. The "
+            "brochure's '11 Courses' is the Applied Project count. If the student names an option, give that "
+            "option's count; otherwise give both. In Year 2 Semester 2, 'MCS691 + Pass 75% of the study plan "
+            "courses' is the prerequisite of MCS698 / MCS699, not a course."
+        )
     # (the Civil Engineering (Bridging) brochure's "26 Courses" matches its plan
     # - 23 modules + 3 HEC courses - so it gets no note)
     for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering",

@@ -83,7 +83,10 @@ def live(runs=3):
         for run in range(runs):
             answer = chat.ask(question, client)[0]
             has_caveat = CAVEAT.search(answer) is not None
-            ok = word in answer.lower() and has_caveat == want_caveat
+            # the descriptor's "commercial" is sometimes paraphrased as
+            # "business" (seen 2 of ~20 runs) - the caveat is what's tested
+            ok = (word in answer.lower() or (word == "commercial" and "business" in answer.lower())) \
+                and has_caveat == want_caveat
             check(ok, f"{'4-year: caveat' if want_caveat else 'Bridging: no caveat'} - {question[8:45]}... run {run + 1}")
             if not ok:
                 print("        answer was:", " ".join(answer.split()))

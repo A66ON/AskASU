@@ -840,6 +840,16 @@ def _titles_for_lookup():
                 for m in re.finditer(r"(?m)^(?:Compulsory|Elective|Year \d, Semester \d): ([A-Z]{3})(\d{3}) "
                                      r"([^\n(]+?)(?= - | \()", doc["text"]):
                     titles.setdefault(f"{m.group(1)} {m.group(2)}", set()).add(m.group(3).strip())
+        # Un-numbered plan rows "MCS625 Data Driven Decision Making 3 -" (the
+        # Master in Computer Science plan) - ONLY for codes with no title from
+        # anywhere else, so no existing title changes. MCS625 has no
+        # description, so its plan row is its only title.
+        for doc in _document_texts():
+            for m in re.finditer(r"(?m)^([A-Z]{2,4})(\d{3,4}) ([A-Z][A-Za-z&,' ]+?) \d (?:-|[A-Z]{2,4}\s?\d{3,4})\s*$",
+                                 doc["text"]):
+                code = f"{m.group(1)} {m.group(2)}"
+                if code not in titles:
+                    titles[code] = {m.group(3).strip()}
         _titles_for_lookup_cache = titles
     return _titles_for_lookup_cache
 
@@ -1159,6 +1169,22 @@ _KEYWORD_GUARANTEED_PHRASES = [
                    r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|ielts|qualifications?|diploma)\b)", re.I),
         re.compile(r"Entry Requirements|IELTS"),
         "Electrical-Electronic-Engineering-Bridging01",
+    ),
+    # Master in Computer Science brochure (added 2026-12-05): its entry
+    # requirements run over two chunks - items 6-8 (transfer students, the
+    # interview, TOEFL 500) are a 649-character chunk with no heading that
+    # an entry question didn't retrieve
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bcomputer\s+science\b)"
+                   r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|toefl|english|interview|transfer)\b)", re.I),
+        re.compile(r"Entry Requirements|TOEFL"),
+        "Master-Computer-Science-1-2",
+    ),
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bcomputer\s+science\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "Master-Computer-Science-1-2",
     ),
 ]
 

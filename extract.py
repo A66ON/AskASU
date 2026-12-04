@@ -256,6 +256,51 @@ SOURCE_TEXT_CORRECTIONS = {
          "7. Legal Advisor in Finance, Banking & Insurance\n",
          "2-column list with a wrapped item, interleaved in the text layer; rewritten as the page shows it"),
     ],
+    # Master in Computer Science brochure (added 2026-12-05; the plan and
+    # descriptions were in the original corpus): same text-layer problems as
+    # the PhD brochures. It has NO fee section.
+    "Master-Computer-Science-1-2.pdf": [
+        ("Programme Coordinator:\nDr. Ahmed Jedidi\nMaster in Computer Science\n+973 16036256\n"
+         "Programme Details ahmed.jedidi@asu.edu.bh\nHead of Department:\n"
+         "Final Qualification Language of Study Mode of Study Dr. Oualid Ali\nMaster Degree English Full Time\n"
+         "+973 16036143\nProgramme Structure\noualid.ali@asu.edu.bh\n"
+         "Study Period Total Credit Hours Number of Courses\n2 Years 36 Credit Hours 11 Courses\n",
+         "Master in Computer Science\n"
+         "Programme Coordinator: Dr. Ahmed Jedidi | Office Number: +973 16036256 | Email: ahmed.jedidi@asu.edu.bh\n"
+         "Head of Department: Dr. Oualid Ali | Office Number: +973 16036143 | Email: oualid.ali@asu.edu.bh\n"
+         "Programme Details\n"
+         "Final Qualification: Master Degree | Language of Study: English | Mode of Study: Full Time\n"
+         "Programme Structure\n"
+         "Study Period: 2 Years | Total Credit Hours: 36 Credit Hours | Number of Courses: 11 Courses\n",
+         "sidebar contacts interleaved with the programme boxes; labels and values rejoined as the page shows them"),
+        ("3IN THE0 TOP 301+\na K thc in T eh Kg h ige id e n lvo o g fi eb md r a s g o t o ll m oa f u cb B n c oa a i r "
+         "v fh le e rB ad a r ci a s i tc n i a h t r t y r e a i a o c d i i n n hn it i t f e a t r h ov to e i e om d n "
+         "R Q a S te R d a 5 ti n St g a S rs y i s n te t m he A R r a a n b R k e R a d e n g k 3 i i 0 n o t n g h s "
+         "U i 2 n n 0 i t 2 v h e 6 e r s Q it S y Ra W n R k o a e r n d ld k 6 i U n 1 g n 3 s i i v n 2 e 0 t r h s 2 i "
+         "6 e ty Q S t U R h a n e n i v T k e i e m r d s e i t 3 s y 0 H I 1 m i + g p h W a e c o r t r E l R d d a w "
+         "u n c i k d a i t e n i o g in n s\nthefr oBmrit itshhe Q Buraitliitsyh A Qssuuarlaitnyc e\n"
+         "AAsgsuenracnyc feo rA Hgigehnecry Efdour cHaitgiohne r\nEduca(QtioAnA )(QAA)",
+         "", "badge strip captions (curved text) extracted as letter fragments"),
+        ("1. AI/ML Specialist 6. Blockchain Specialist\n2. Cybersecurity Manager 7. Systems Architect\n"
+         "3. Data Scientist 8. IT Consultant\n4. Cloud Solutions Architect 9. Research Scientist in CS\n"
+         "5. Software Development Manager 10. University Lecturer\n",
+         "1. AI/ML Specialist\n2. Cybersecurity Manager\n3. Data Scientist\n4. Cloud Solutions Architect\n"
+         "5. Software Development Manager\n6. Blockchain Specialist\n7. Systems Architect\n8. IT Consultant\n"
+         "9. Research Scientist in CS\n10. University Lecturer\n",
+         "2-column list read across the columns; rewritten in order as the page shows it"),
+        ("University›s", "University's", "apostrophe extracted as a guillemet"),
+    ],
+    # Master in Computer Science study plan (original corpus, OCR'd): the
+    # credit-hour / prerequisite cells of MCS625's row came out as "ee ee".
+    # MCS625 is the one Master course with NO description anywhere, so this
+    # row is its only source of a title - with the junk, asking "What does
+    # Data Driven Decision Making cover?" didn't map to the code (answer: not
+    # in the material) instead of "MCS625 - not described". Fixed as the
+    # rendered page prints it (3 credit hours, prerequisite "-").
+    "Master-Computer-Science-3-4.pdf": [
+        ("MCS625 Data Driven Decision Making ee ee", "MCS625 Data Driven Decision Making 3 -",
+         "OCR read the credit-hour and prerequisite cells as 'ee ee'"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,

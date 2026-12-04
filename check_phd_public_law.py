@@ -141,7 +141,7 @@ def live(runs=3):
     not_described = re.compile(r"not (?:been )?(?:described|provided|included|available|given)|no (?:course )?description|"
                                r"(?:does|do) not (?:provide|include|contain|give|describe|specify)|isn['’]?t described|"
                                r"none of [^.]* (?:provides?|describes?)|"
-                               r"غير (?:مذكور|متوفر|متاح|موصوف|موضح)|لا (?:يوجد|توجد|تتوفر|تتضمن|تقدم|توفر)|ليس", re.I)
+                               r"غير (?:مذكور|متوفر|متاح|موصوف|موضح)|لا (?:يوجد|توجد|يتوفر|تتوفر|تتضمن|تقدم|توفر)|ليس", re.I)
     for question in ("What is PPL704 about?",
                      "What does Advanced Studies in Media Legislation cover in the PhD in Public Law?",
                      "ما هو محتوى مقرر PPL704 في الدكتوراه في القانون العام؟"):
