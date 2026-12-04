@@ -688,6 +688,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "BA-Hons-Business-Managment": "BA Hons Business Management",
     "BEng-Hons-Civil-Engineering": "BEng Hons Civil Engineering",
     "BEng-Hons-Mechanical-Engineering": "BEng Hons Mechanical Engineering",
+    "BEng-Hons-Architactural-Engineering": "BEng Hons Architectural Engineering",
 }
 
 
@@ -1027,6 +1028,19 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"Career Paths"),
         "BEng-Hons-Mechanical-Engineering",
     ),
+    # and BEng (Hons) Architectural Engineering
+    (
+        re.compile(r"(?=.*\barchitectural\s+engineering\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer|cats|internship)\b)", re.I),
+        re.compile(r"\bASU_[S456]_[A-Z0-9]{3}\b"),
+        "BEng-Hons-Architactural-Engineering-Study-Plan",
+    ),
+    (
+        re.compile(r"(?=.*\barchitectural\s+engineering\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "BEng-Hons-Architactural-Engineering",
+    ),
 ]
 
 
@@ -1170,7 +1184,7 @@ def dual_award_fee_rows(text):
     names = []
     if re.search(r"\bbusiness\s+management\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES[BM_PREFIX])
-    if re.search(r"\b(?:civil|mechanical)\s+engineering\b", text, re.I):
+    if re.search(r"\b(?:civil|mechanical|architectural)\s+engineering\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES["BEng-Hons-Civil-Engineering"])  # one shared set of BEng rows
     # "hons" also appears in "BA (Hons) Business Management" and "BEng (Hons)"
     other_hons = re.sub(r"\b(?:ba|beng)\s*\(?hon(?:ou?r)?s\)?", " ", text, flags=re.I)
@@ -1267,7 +1281,8 @@ def asu_codes_named_by_title(question):
     for trigger, modules in ((r"\bbusiness\s+management\b", asu_modules_by_programme().get(BM_PREFIX, {})),
                              (r"\bcivil\s+engineering\b", civil_engineering_modules()),
                              (r"\bmechanical\s+engineering\b",
-                              {**described_asu_modules(), **mechanical_engineering_modules()})):
+                              {**described_asu_modules(), **mechanical_engineering_modules()}),
+                             (r"\barchitectural\s+engineering\b", architectural_engineering_modules())):
         if re.search(trigger, question, re.I):
             for code, title in modules.items():
                 key = _title_key(title.split(" Or ")[0])
@@ -1292,6 +1307,7 @@ def asu_code_matches(question, chunks=None):
 
 CE_PREFIX = "BEng-Hons-Civil-Engineering"
 ME_PREFIX = "BEng-Hons-Mechanical-Engineering"
+AE_PREFIX = "BEng-Hons-Architactural-Engineering"  # [sic] - ASU's filename spelling
 
 # Codes that differ between a study plan and the descriptor document that
 # describes the same module: the BEng (Hons) Mechanical Engineering plan says
@@ -1316,7 +1332,8 @@ def _transcribed_plan_modules(prefix):
     for doc in _document_texts():
         if doc["source"].startswith(prefix) and "Study-Plan" in doc["source"]:
             return {m.group(1): m.group(2).strip()
-                    for m in re.finditer(r"(?m)^Year \d, (?:Semester \d|Summer): (ASU_[S456]_[A-Z]{3}) (.+?) - \d+ CATS",
+                    # [A-Z0-9]: Architectural has ASU_5_AD1 / AD2 / ASU_6_AD3
+                    for m in re.finditer(r"(?m)^Year \d, (?:Semester \d|Summer): (ASU_[S456]_[A-Z0-9]{3}) (.+?) - \d+ CATS",
                                          doc["text"])}
     return {}
 
@@ -1327,6 +1344,10 @@ def civil_engineering_modules():
 
 def mechanical_engineering_modules():
     return _transcribed_plan_modules(ME_PREFIX)
+
+
+def architectural_engineering_modules():
+    return _transcribed_plan_modules(AE_PREFIX)
 
 
 _described_asu_cache = None
@@ -1377,13 +1398,18 @@ def _programmes_without_descriptors():
     ce = {code: title for code, title in civil_engineering_modules().items()
           if code not in ("ASU_4_BCH", "ASU_4_HUR", "ASU_4_ALA", "ASU_4_ALN") and not _is_described(code)}
     me = {code: title for code, title in mechanical_engineering_modules().items() if not _is_described(code)}
+    # Architectural: like Civil, its "current" descriptors link serves the old
+    # curriculum (not ingested); only what it shares by code AND title with
+    # Mechanical's descriptors counts as described (ASU_4_EMM, ASU_5_INS, HEC)
+    ae = {code: title for code, title in architectural_engineering_modules().items() if not _is_described(code)}
     old_me = ", ".join(f"{title} ({code})" for code, title in outdated_mechanical_descriptions().items())
     return [("BA (Hons) Business Management", r"\bbusiness\s+management\b", bm, None),
             ("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", ce, None),
             ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", me,
              "The Mechanical Engineering module descriptor document also describes modules that are NOT in "
              f"the current study plan - {old_me} - which are different modules: do not use their "
-             "descriptions for this one, even if the names sound similar.")]
+             "descriptions for this one, even if the names sound similar."),
+            ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", ae, None)]
 
 
 def outdated_mechanical_descriptions():
@@ -1491,7 +1517,8 @@ _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-An
 # Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
 # and finance") and the brochures cover the same subject.
-_ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechanical-Engineering")
+_ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechanical-Engineering",
+                                "BEng-Hons-Architactural-Engineering")
 _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
@@ -1531,6 +1558,8 @@ _PROGRAM_FAMILIES = [
      "BEng-Hons-Civil-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
     (("mechanical engineering",),
      "BEng-Hons-Mechanical-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
+    (("architectural engineering",),
+     "BEng-Hons-Architactural-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
     (("llb", "hons"),
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),

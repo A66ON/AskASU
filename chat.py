@@ -334,9 +334,9 @@ business management never means the LLB.
 ASU also has a "BEng (Hons) Civil Engineering" (taught in English, a Dual Award with \
 London South Bank University, module codes like ASU_6_IDP). Use "BEng (Hons) Civil \
 Engineering" when the student says civil engineering; "BEng (Hons)" never means the LLB. \
-Likewise there is a "BEng (Hons) Mechanical Engineering" (same college, same kind of \
-module codes) - a different programme from Civil Engineering; name whichever one the \
-student means.
+Likewise there are a "BEng (Hons) Mechanical Engineering" and a "BEng (Hons) \
+Architectural Engineering" (same college, same kind of module codes) - different \
+programmes from Civil Engineering; name whichever one the student means.
 
 Always write both the TOPIC and the QUESTION in English, even when the student \
 wrote in Arabic or another language - translate faithfully, without adding or \
@@ -697,7 +697,8 @@ def ask(question, client, history=None, current_topic=""):
     is_count_question = (re.search(r"\b(?:how\s+many|number\s+of|count|total)\b", search_query, re.I)
                          and re.search(r"\b(?:courses?|modules?|subjects?|classes)\b", search_query, re.I))
     for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", 49),
-                                               ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", 32)):
+                                               ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", 32),
+                                               ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", 49)):
         if is_count_question and re.search(trigger, search_query, re.I):
             user_message += (
                 f"\n\nNote: the number of courses in the {programme} is not confirmed by the "

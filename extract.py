@@ -43,6 +43,10 @@ CELL_OCR_PAGES = {
 # None} shape as CELL_OCR_PAGES.
 FULL_OCR_PAGES = {
     "BA-Hons-Business-Managment-Brochure.pdf": None,
+    # text layer drops the first entry requirement (65% GPA / 60% Maths),
+    # the "Foundation Year Completion Certificate" line and aims 4-5; OCR
+    # reads both pages in full, programme name included
+    "BEng-Hons-Architactural-Engineering-Brochure.pdf": None,
 }
 # The opposite case: a page over UNREADABLE_FONT_THRESHOLD only because of a
 # small decorative strip, whose text layer is otherwise clean. OCR of the
@@ -89,6 +93,10 @@ SOURCE_TEXT_CORRECTIONS = {
          "OCR dropped the 'Entry Requirements' banner"),
         ("HumanResourcesManager", "Human Resources Manager", "OCR ran the words together"),
         ("3 A-levels —- CCC", "3 A-levels - CCC", "OCR read the dash as '—-'"),
+    ],
+    "BEng-Hons-Architactural-Engineering-Brochure.pdf": [
+        ("1. Architectural Engineer", "Career Paths\n1. Architectural Engineer",
+         "OCR dropped the 'Career Paths' banner"),
     ],
     "Bachelor-of-Business-Administration-6-15.pdf": [
         ("BABA465 - E-Business", "BA465 - E-Business",
@@ -224,6 +232,9 @@ TRANSCRIBED_PAGES = {
     # same kind of page (231 images, no text layer); the plan prints
     # "ASU_S_ ELA" with a stray space - transcribed as ASU_S_ELA
     "BEng-Hons-Mechanical-Engineering-Study-Plan.pdf": {1: "data/transcriptions/BEng-Hons-Mechanical-Engineering-Study-Plan.txt"},
+    # and again: two full-page images, no text layer ("Architactural" [sic]
+    # is ASU's filename; it also prints "ASU_S_ ELA")
+    "BEng-Hons-Architactural-Engineering-Study-Plan.pdf": {1: "data/transcriptions/BEng-Hons-Architactural-Engineering-Study-Plan.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
