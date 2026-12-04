@@ -1150,6 +1150,74 @@ def dual_award_fee_rows(text):
     return rows
 
 
+# Every other programme's fee lines, for fee questions. Without them in front
+# of it, the model computed totals the documents never print (MIS: "11,124 BD
+# over four years" in 3 of 3 runs; Bachelor in Law: 92.700 x 135 =
+# "12,514.5 BD"), borrowed a neighbouring programme's line (the Arabic-taught
+# Bachelor in Accounting got BAF's scholarship tier; Business Administration
+# got the 2,781 BD/year printed only for MIS/BAF/CS; the Bachelor in Law got
+# the LLB's 160 BD x 147), or missed the Handbook's rate entirely (Political
+# Science, Interior Design: "not in the documents").
+# (label, trigger, fee-table name or None, Handbook §5.1 name or None, other
+#  programme the student must not be given figures from)
+_PROGRAMME_FEES = [
+    ("Bachelor in Management Information Systems", r"\bmanagement\s+information\s+systems\b|\bmis\b(?!\s*\d)",
+     "Bachelor in Management Information Systems", "Bachelor’s Degree in Management Information Systems", None),
+    ("Bachelor in Accounting and Finance", r"\baccounting\s*(?:and|&)\s*finance\b",
+     "Bachelor in Accounting and Finance", "Bachelor’s Degree in Accounting and Finance Sciences", None),
+    ("Bachelor in Accounting", r"\baccounting\b(?!\s*(?:and|&)\s*finance)",
+     None, "Bachelor’s Degree in Accounting",
+     "the Bachelor in Accounting and Finance (BAF) - its 2,781 BD per year and its scholarship tier are BAF's"),
+    ("Master in Computer Science", r"\bmaster(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+computer\s+science\b",
+     "Master in Computer Science", "Master’s Degree in Computer Science", None),
+    # the general programme only: the fee table doesn't mention the tracks or Bridging
+    ("Bachelor in Computer Science", r"\bbachelor(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+computer\s+science\b"
+     r"(?!.*\b(?:cyber|ai\s+track|bridging)\b)",
+     "Bachelor in Computer Science", "Bachelor’s Degree in Computer Sciences", None),
+    ("Bachelor in Law (Arabic-taught)", r"\bbachelor(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
+     None, "Bachelor’s Degree in Law",
+     "the LLB (Hons) Law - its 160 BD per credit hour, 147 credit hours, 6,240 / 5,760 BD per year and its "
+     "scholarship tiers belong to the LLB, and the Handbook's 'Bachelor of Law 480 5880' line is the LLB too"),
+    ("Bachelor of Business Administration", r"\bbusiness\s+administration\b",
+     None, "Bachelor’s Degree in Business Administration",
+     "MIS / BAF / Computer Science - the 2,781 BD per year and their scholarship tiers are printed for those programmes only"),
+    ("Bachelor in Political Science", r"\bpolitical\s+sciences?\b",
+     None, "Bachelor’s Degree in Political Sciences", "MIS / BAF / Computer Science - their 2,781 BD per year"),
+    ("Bachelor in Interior Design", r"\binterior\s+design\b",
+     None, "Bachelor’s Degree in Interior Design", "MIS / BAF / Computer Science - their 2,781 BD per year"),
+    ("Bachelor in Graphic Design", r"\bgraphic\s+design\b",
+     None, "Bachelor’s Degree in Graphic Design", "MIS / BAF / Computer Science - their 2,781 BD per year"),
+]
+
+
+def programme_fee_lines(text):
+    """[(label, [fee lines], has_annual_total, not_from)] for the programmes
+    a fee question names - other than the LLB and BA (Hons) Business
+    Management, which dual_award_fee_rows() handles - or [] if `text` isn't
+    a fee question."""
+    if not FEE_QUESTION.search(text):
+        return []
+    # Dual Award names are handled elsewhere and contain "law" / "management"
+    text = re.sub(r"\bllb\b[^.?!—]*|\bba\s*\(?hons\)?\s*business\s+management\b", " ", text, flags=re.I)
+    fee_text = next((d["text"] for d in _document_texts() if d["source"].startswith("All-Programmes-Taught-in-English")), "")
+    handbook = next((d["text"] for d in _document_texts() if d["source"].startswith("Student-Handbook")), "")
+    found = []
+    for label, trigger, table_name, handbook_name, not_from in _PROGRAMME_FEES:
+        if not re.search(trigger, text, re.I):
+            continue
+        lines = []
+        if table_name:
+            lines += [f"ASU fee table: {line.strip()}" for line in fee_text.splitlines()
+                      if re.search(re.escape(table_name) + r"\b[ :(]", line)]
+        if handbook_name:
+            for m in re.finditer(r"(?m)^\s*\d+\.\s+" + re.escape(handbook_name) + r"\s+([\d.]+)\s+(\d+)\s*$", handbook):
+                lines.append(f"Student Handbook §5.1 tuition table: {handbook_name} - fee per credit hour "
+                             f"{m.group(1)} BD, {m.group(2)} credit hours")
+        if lines:
+            found.append((label, lines, table_name is not None, not_from))
+    return found
+
+
 def asu_code_matches(question, chunks=None):
     """Chunks that print an ASU_n_XXX module code given in the question."""
     codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}

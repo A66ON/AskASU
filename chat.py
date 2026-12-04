@@ -19,6 +19,7 @@ from retrieve import (
     undescribed_business_management_modules,
     business_management_plan_reference,
     dual_award_fee_rows,
+    programme_fee_lines,
     BM_PREFIX,
     retrieve,
     get_relevant_glossary,
@@ -499,6 +500,53 @@ _COUNTRY_CHECKS = {
 }
 
 
+# A money amount in an answer: "2,781 BD", "BD 6 240", "92.700 دينار".
+_AMOUNT = re.compile(
+    r"(\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:BD|BHD|دينار|د\.ب)"
+    r"|(?:BD|BHD)\s*(\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")
+
+
+def _normalise_number(text):
+    """'2,781' / '2 781' -> '2781'; '92.700' -> '92.7'."""
+    text = re.sub(r"[\s,  ]", "", text)
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬", "0123456789.,")
+
+
+def _invented_amounts(answer, user_message):
+    answer = answer.translate(_ARABIC_DIGITS)  # an Arabic answer may write ٢٧٨١ for 2781
+    known = {_normalise_number(n) for n in re.findall(r"\d[\d,  ]*(?:\.\d+)?", user_message)}
+    return sorted({_normalise_number(a or b) for a, b in _AMOUNT.findall(answer)} - known)
+
+
+def _fix_invented_amounts(answer, messages, user_message, client):
+    """Regenerate once if the answer states a BD amount that isn't in the
+    context the model was given - i.e. one it calculated. The prompt already
+    says never to calculate fees, but MIS answers added "11,124 BD over four
+    years" (3 of 3) and Bachelor in Law answers "92.700 x 135 = 12,514.5 BD".
+    Deterministic, like the country check: compares against what the model
+    actually saw."""
+    invented = _invented_amounts(answer, user_message)
+    if not invented:
+        return answer
+    print(f"[AskASU] answer states {invented} BD, not in the documents - regenerating", flush=True)
+    retry = messages + [
+        {"role": "assistant", "content": answer},
+        {"role": "user", "content": (
+            f"Your answer states {', '.join(invented)} BD, which does not appear in the documents - it "
+            "looks calculated. Rewrite the same answer, in the same language, quoting only amounts that "
+            "are written in the context. Where the documents give only a fee per credit hour, or only a "
+            "yearly figure, say exactly that instead of working out a total. Give only the corrected answer."
+        )},
+    ]
+    corrected = _complete(client, retry, temperature=0.2, reasoning_effort="low")
+    if corrected and len(_invented_amounts(corrected, user_message)) < len(invented):
+        return corrected
+    return answer
+
+
 def _fix_foreign_countries(answer, messages, user_message, client):
     """Regenerate once if the answer names a country the documents never
     mention.
@@ -654,6 +702,19 @@ def ask(question, client, history=None, current_topic=""):
             "figure exactly. The first-year figure does not apply to Years 2-4. Do not add the "
             "years up into a total for the degree."
         )
+    for label, lines, has_annual_total, not_from in programme_fee_lines(search_query):
+        note = (f"\n\nNote: these are the only fee figures ASU's documents give for the {label}:\n"
+                + "\n".join(f"- {line}" for line in lines) + "\n")
+        if has_annual_total:
+            note += ("Quote the per-annum figure and scholarship tiers exactly as written. Do not multiply "
+                     "or add them into a total for several years or the whole degree.")
+        else:
+            note += ("The documents give no yearly or total fee for this programme - only the fee per credit "
+                     "hour and the number of credit hours. Say that, and do not multiply them into a yearly "
+                     "or degree total.")
+        if not_from:
+            note += f" Do not use figures from {not_from}."
+        user_message += note
     if bm_modules:
         names = ", ".join(f"{code} ({title})" for code, title in bm_modules)
         user_message += (
@@ -695,6 +756,7 @@ def ask(question, client, history=None, current_topic=""):
             "you try rephrasing the question?"
         )
     else:
+        answer = _fix_invented_amounts(answer, messages, user_message, client)
         answer = _fix_foreign_countries(answer, messages, user_message, client)
     # de-duplicate by (source, page) - multiple chunks can come from the same
     # page, but there's no need to list that page twice in the citations
