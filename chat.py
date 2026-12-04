@@ -16,6 +16,7 @@ from groq import Groq
 from retrieve import (
     CODE_PATTERN,
     described_codes,
+    codes_named_by_title,
     undescribed_business_management_modules,
     undescribed_modules,
     programme_module_warning,
@@ -690,7 +691,12 @@ def ask(question, client, history=None, current_topic=""):
     # ASU's documents (ACC 201 and ACC 202 at the time of writing) gets a note
     # too: with only its title and study-plan row in the context, the model
     # was seen inventing what such a course "covers" from its title.
-    undescribed = sorted(code for code in asked_codes if code not in described_codes())
+    # A course named by TITLE counts too (PPL704 "Advanced Studies in Media
+    # Legislation", whose printed description - PBA733 Insurance and Risk
+    # Management's text - was left out on purpose: decided with Omar
+    # 2026-12-04 to answer "not described").
+    named = asked_codes or codes_named_by_title(retrieval_question)
+    undescribed = sorted(code for code in named if code not in described_codes())
     if undescribed:
         user_message += (
             f"\n\nNote: there is no course description for {', '.join(undescribed)} in ASU's documents - "

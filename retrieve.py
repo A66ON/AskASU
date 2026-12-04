@@ -824,6 +824,18 @@ def _titles_for_lookup():
                 title = re.split(r"[ \t]+-[ \t]+\(|\(Prerequisite", title)[0].strip(" -")
                 if title:
                     titles.setdefault(f"{m.group(1)} {m.group(2)}", set()).add(title)
+        # PhD plan rows ("Elective: PPL704 Advanced Studies in Media
+        # Legislation - 3 credit hours"): PhD codes have no glossary entries,
+        # so a PhD course WITHOUT a description (PPL704, held back) had no
+        # title to match - "What does Advanced Studies in Media Legislation
+        # cover?" got "the programme has no such course". Also adds the plan's
+        # wording where it differs from the description ("Advanced Studies in
+        # Cybercrime Law" = PPL733 "... Information Technology Crimes").
+        for doc in _document_texts():
+            if doc["source"].lower().startswith("phd-in-"):
+                for m in re.finditer(r"(?m)^(?:Compulsory|Elective|Year \d, Semester \d): ([A-Z]{3})(\d{3}) "
+                                     r"([^\n(]+?)(?= - | \()", doc["text"]):
+                    titles.setdefault(f"{m.group(1)} {m.group(2)}", set()).add(m.group(3).strip())
         _titles_for_lookup_cache = titles
     return _titles_for_lookup_cache
 

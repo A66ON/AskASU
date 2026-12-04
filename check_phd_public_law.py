@@ -80,6 +80,14 @@ def deterministic():
     check(r.codes_named_by_title("Tell me about Research Seminar in Comparative Law") == {"PRL 701"},
           "named by title -> PRL 701")
 
+    print("PPL704 (decided: 'not described')")
+    check(r.codes_named_by_title("What does Advanced Studies in Media Legislation cover?") == {"PPL 704"},
+          "named by title -> PPL 704 (title from the plan row)")
+    check(r.codes_named_by_title("What is Advanced Studies in Cybercrime Law?") == {"PPL 733"},
+          "plan-only title variant -> PPL 733")
+    top = r.retrieve("What does Advanced Studies in Media Legislation cover in the PhD in Public Law?")[:3]
+    check(any("PPL704" in c["text"] for c in top), "by title: PPL704's plan row is in the context")
+
     print("Routing")
     check(r._detect_program_prefix("PhD in Public Law entry requirements")[0] == (PL,), "PhD + public law -> PhD in Public Law")
     check(r._detect_program_prefix("Is there a PhD in law?")[0] == (PL,), "PhD + law -> PhD in Public Law")
@@ -120,6 +128,21 @@ def live(runs=3):
         check(ok, f"PRL701: Research Seminar in Comparative Law - run {run + 1}")
         if not ok:
             print("        answer was:", " ".join(answer.split()))
+    not_described = re.compile(r"not (?:been )?(?:described|provided|included|available|given)|no (?:course )?description|"
+                               r"(?:does|do) not (?:provide|include|contain|give|describe|specify)|isn['’]?t described|"
+                               r"none of [^.]* (?:provides?|describes?)|"
+                               r"غير (?:مذكور|متوفر|متاح|موصوف|موضح)|لا (?:يوجد|توجد|تتوفر|تتضمن|تقدم|توفر)|ليس", re.I)
+    for question in ("What is PPL704 about?",
+                     "What does Advanced Studies in Media Legislation cover in the PhD in Public Law?",
+                     "ما هو محتوى مقرر PPL704 في الدكتوراه في القانون العام؟"):
+        for run in range(runs):
+            answer = chat.ask(question, client)[0]
+            ok = (not_described.search(answer) is not None
+                  and not re.search(r"insurance|takaful|banking|تأمين|تكافل", answer, re.I)
+                  and not re.search(r"no such course|does not (?:include|offer|have) a course|لا يتضمن مقرر", answer, re.I))
+            check(ok, f"PPL704 not described: {question[:40]}... run {run + 1}")
+            if not ok:
+                print("        answer was:", " ".join(answer.split()))
     for run in range(runs):
         answer = chat.ask("How many credit hours is PPL741 in the PhD in Public Law?", client)[0]
         ok = re.search(r"\b3\b|three|٣", answer) is not None and not re.search(r"\b10 credit", answer)
