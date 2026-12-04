@@ -1,0 +1,28 @@
+BEng (Hons) Civil Engineering (Bridging) - Study Plan (Dual Award with London South Bank University).
+Each line below is one row of the official study plan, written out in full: year, semester, module code, module title, credits (as the table's "Credit" column prints them) and level. The table prints no credit totals. Year 1 of the Bridging programme is at Level 5 and Year 2 at Level 6.
+
+HEC Compulsory Courses (0 credits, Level S):
+HEC compulsory: ASU_S_HUR Human Rights - 0 credits, Level S
+HEC compulsory: ASU_S_ALA Arabic Language or ASU_S_ALN Arabic Language for Non-Arabic Speakers - 0 credits, Level S
+HEC compulsory: ASU_S_BCH Bahrain Civilization and History - 0 credits, Level S
+
+Programme Study Plan:
+Year 1, Semester 1: ASU_5_AEM Advanced Engineering Mathematics - 10 credits, Level 5
+Year 1, Semester 1: ASU_5_DC1 Design and Construction 1 - 10 credits, Level 5
+Year 1, Semester 1: ASU_5_HYD Hydraulics - 10 credits, Level 5
+Year 1, Semester 1: ASU_5_STM Structural Mechanics - 10 credits, Level 5
+Year 1, Semester 1: ASU_5_EEG Environmental Engineering - 10 credits, Level 5
+Year 1, Semester 1: ASU_5_EME Engineering Management and Economics - 10 credits, Level 5
+Year 1, Semester 2: ASU_5_IHE Infrastructure and Highway Engineering - 10 credits, Level 5
+Year 1, Semester 2: ASU_5_DC2 Design and Construction 2 - 10 credits, Level 5
+Year 1, Semester 2: ASU_5_ASD Advanced Structural Analysis and Design - 10 credits, Level 5
+Year 1, Semester 2: ASU_5_THS Theory of Structures - 10 credits, Level 5
+Year 1, Semester 2: ASU_5_CCF Civil Engineering and Construction Field Studies - 10 credits, Level 5
+Year 1, Summer: ASU_5_ITS Internship - 10 credits, Level 5
+Year 2, Semester 1: ASU_6_SA1 Structural Design and Analysis 1 - 10 credits, Level 6
+Year 2, Semester 1: ASU_6_CEM Civil Engineering Materials - 10 credits, Level 6
+Year 2, Semester 1: ASU_6_FDS Foundations - 10 credits, Level 6
+Year 2, Semester 1: ASU_6_ESD Engineering System Design - 10 credits, Level 6
+Year 2, Semester 1: ASU_6_ERM Engineering Research Methods - 10 credits, Level 6
+Year 2, Semester 1: ASU_6_IEM Innovation, Enterprise and Management - 10 credits, Level 6
+Year 2, Semester 2: ASU_6_CTC Current Topics in Civil and Construction Engineering - 10 credits, Level 6

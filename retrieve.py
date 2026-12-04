@@ -690,6 +690,9 @@ _PROGRAM_LABEL_OVERRIDES = {
     "BEng-Hons-Mechanical-Engineering": "BEng Hons Mechanical Engineering",
     "BEng-Hons-Architactural-Engineering": "BEng Hons Architectural Engineering",
     "BEng-Hons-Electrical-and-Electronic-Engineering": "BEng Hons Electrical and Electronic Engineering",
+    # Civil-Engineering-Bridging01 / -3-4 / -1-5-8: the generic rule would cut
+    # "-1-5-8" down to "...-Bridging-1"
+    "Civil-Engineering-Bridging": "BEng Hons Civil Engineering Bridging",
 }
 
 
@@ -1005,13 +1008,13 @@ _KEYWORD_GUARANTEED_PHRASES = [
     # transcription, one module per line; its Career Paths list shares
     # brochure page 2 with the entry requirements).
     (
-        re.compile(r"(?=.*\bcivil\s+engineering\b)"
+        re.compile(r"^(?!.*\bbridging\b)(?=.*\bcivil\s+engineering\b)"
                    r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer|cats|internship)\b)", re.I),
         re.compile(r"\bASU_[S456]_[A-Z]{3}\b"),
         "BEng-Hons-Civil-Engineering-Study-Plan",
     ),
     (
-        re.compile(r"(?=.*\bcivil\s+engineering\b)"
+        re.compile(r"^(?!.*\bbridging\b)(?=.*\bcivil\s+engineering\b)"
                    r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
         re.compile(r"Career Paths"),
         "BEng-Hons-Civil-Engineering",
@@ -1054,6 +1057,29 @@ _KEYWORD_GUARANTEED_PHRASES = [
                    r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
         re.compile(r"Career Paths"),
         "BEng-Hons-Electrical-and-Electronic-Engineering",
+    ),
+    # and BEng (Hons) Civil Engineering (Bridging): plan (its own file name,
+    # no "Study-Plan") and the brochure's Career Paths page
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\bcivil\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|summer|credits?|internship|hec)\b)", re.I),
+        re.compile(r"\bASU_[S456]_[A-Z0-9]{3}\b"),
+        "Civil-Engineering-Bridging-3-4",
+    ),
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\bcivil\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "Civil-Engineering-Bridging01",
+    ),
+    # Its entry requirements run over two chunks (item 6, IELTS 6.0, is a
+    # 310-character chunk of its own); neither made top_k, and answers
+    # stopped at item 4 (3 of 3).
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\bcivil\b)"
+                   r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|ielts|qualifications?|diploma)\b)", re.I),
+        re.compile(r"Entry Requirements|IELTS"),
+        "Civil-Engineering-Bridging01",
     ),
 ]
 
@@ -1198,8 +1224,9 @@ def dual_award_fee_rows(text):
     names = []
     if re.search(r"\bbusiness\s+management\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES[BM_PREFIX])
-    if re.search(r"\b(?:civil|mechanical|architectural)\s+engineering\b"
-                 r"|(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b", text, re.I):
+    if not re.search(r"\bbridging\b", text, re.I) and re.search(
+            r"\b(?:civil|mechanical|architectural)\s+engineering\b"
+            r"|(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b", text, re.I):
         names.append(_DUAL_AWARD_FEE_NAMES["BEng-Hons-Civil-Engineering"])  # one shared set of BEng rows
     # "hons" also appears in "BA (Hons) Business Management" and "BEng (Hons)"
     other_hons = re.sub(r"\b(?:ba|beng)\s*\(?hon(?:ou?r)?s\)?", " ", text, flags=re.I)
@@ -1297,11 +1324,18 @@ def asu_codes_named_by_title(question):
                              (CE_TRIGGER, civil_engineering_modules()),
                              (ME_TRIGGER, {**described_asu_modules(), **mechanical_engineering_modules()}),
                              (AE_TRIGGER, architectural_engineering_modules()),
-                             (EE_TRIGGER, {**described_asu_modules(), **electrical_engineering_modules()})):
+                             (EE_TRIGGER, {**described_asu_modules(), **electrical_engineering_modules()}),
+                             (CB_TRIGGER, {**_descriptor_headings(CB_PREFIX), **civil_bridging_modules(),
+                                           **civil_bridging_hec_courses()})):
         if re.search(trigger, question, re.I):
+            # Civil Bridging: one-word titles too ("Foundations", "Hydraulics")
+            # - asked in Arabic about "Foundations", the description wasn't
+            # retrieved and one of 3 answers invented one. Its titles are all
+            # described, so a broader match can't trigger a wrong note.
+            min_words = 1 if trigger == CB_TRIGGER else 2
             for code, title in modules.items():
                 key = _title_key(title.split(" Or ")[0])
-                if len(key.split()) >= 2 and f" {key} " in q:
+                if len(key.split()) >= min_words and f" {key} " in q:
                     titles.setdefault(key, set()).add(code)
     keep = [k for k in titles if not any(k != other and k in other for other in titles)]
     return {code for k in keep for code in titles[k]}
@@ -1324,7 +1358,12 @@ CE_PREFIX = "BEng-Hons-Civil-Engineering"
 ME_PREFIX = "BEng-Hons-Mechanical-Engineering"
 AE_PREFIX = "BEng-Hons-Architactural-Engineering"  # [sic] - ASU's filename spelling
 EE_PREFIX = "BEng-Hons-Electrical-and-Electronic-Engineering"
-CE_TRIGGER = r"\bcivil\s+engineering\b"
+# main Civil Engineering - NOT the Civil Engineering (Bridging) programme
+CE_TRIGGER = r"^(?![\s\S]*\bbridging\b)[\s\S]*\bcivil\s+engineering\b"
+CB_PREFIX = "Civil-Engineering-Bridging"
+# BEng (Hons) Civil Engineering (Bridging): "bridging" AND "civil" anywhere -
+# "bridging" alone is the CS Bridging programme
+CB_TRIGGER = r"\bbridging\b[\s\S]*\bcivil\b|\bcivil\b[\s\S]*\bbridging\b"
 ME_TRIGGER = r"\bmechanical\s+engineering\b"
 AE_TRIGGER = r"\barchitectural\s+engineering\b"
 # "Electrical and Electronic Engineering", "Electrical & Electronic ...",
@@ -1350,24 +1389,35 @@ _MODULE_CODE_ALIASES = {
 }
 
 
+# Study-plan file of each programme whose plan isn't named "...-Study-Plan"
+_PLAN_SOURCES = {"Civil-Engineering-Bridging": "Civil-Engineering-Bridging-3-4"}
+
+
+def _is_plan_source(source, prefix):
+    return source.startswith(_PLAN_SOURCES.get(prefix, prefix)) and (
+        prefix in _PLAN_SOURCES or "Study-Plan" in source)
+
+
 def _transcribed_plan_modules(prefix):
     """{code: title} from a transcribed study plan, which writes one row per
     line: "Year 2, Semester 1: ASU_4_EMM Engineering Mathematics and
-    Modelling - 20 CATS, ..." (BEng programmes)."""
+    Modelling - 20 CATS, ..." (BEng programmes; the Civil Bridging plan says
+    "credits")."""
+    found = {}
     for doc in _document_texts():
-        if doc["source"].startswith(prefix) and "Study-Plan" in doc["source"]:
-            return {m.group(1): m.group(2).strip()
-                    # [A-Z0-9]: Architectural has ASU_5_AD1 / AD2 / ASU_6_AD3
-                    for m in re.finditer(r"(?m)^Year \d, (?:Semester \d|Summer): (ASU_[S456]_[A-Z0-9]{3}) (.+?) - \d+ CATS",
-                                         doc["text"])}
-    return {}
+        if _is_plan_source(doc["source"], prefix):
+            found.update({m.group(1): m.group(2).strip()
+                          # [A-Z0-9]: Architectural has ASU_5_AD1 / AD2 / ASU_6_AD3
+                          for m in re.finditer(r"(?m)^Year \d, (?:Semester \d|Summer): (ASU_[S456]_[A-Z0-9]{3}) (.+?)"
+                                               r" - \d+ (?:CATS|credits)", doc["text"])})
+    return found
 
 
 def _plan_codes(prefix):
     """Every module code printed in a programme's study plan, including the
     second code of an "ASU_4_ALA ... Or ASU_4_ALN ..." row."""
     return {_asu_code(m.group(1), m.group(2))
-            for doc in _document_texts() if doc["source"].startswith(prefix) and "Study-Plan" in doc["source"]
+            for doc in _document_texts() if _is_plan_source(doc["source"], prefix)
             for m in ASU_MODULE_CODE.finditer(doc["text"])}
 
 
@@ -1387,11 +1437,48 @@ def electrical_engineering_modules():
     return _transcribed_plan_modules(EE_PREFIX)
 
 
+def civil_bridging_modules():
+    return _transcribed_plan_modules(CB_PREFIX)
+
+
+def civil_bridging_hec_courses():
+    """{code: title} of the Civil Bridging plan's HEC compulsory rows
+    ("HEC compulsory: ASU_S_BCH Bahrain Civilization and History - 0
+    credits") - not "Year N" rows, so not in civil_bridging_modules().
+    Asked "What is Bahrain Civilization and History in the Civil Engineering
+    Bridging programme?", the model answered with the CS programmes' "HBH
+    105" (3 of 3) until the title mapped to ASU_S_BCH."""
+    for doc in _document_texts():
+        if _is_plan_source(doc["source"], CB_PREFIX):
+            found = {m.group(1): m.group(2).strip()
+                     for m in re.finditer(r"(?m)^HEC compulsory: (ASU_S_[A-Z]{3}) (.+?)(?: or ASU_S_[A-Z]{3} .+?)? - 0 credits",
+                                          doc["text"])}
+            if found:
+                return found
+    return {}
+
+
+def programmes_of_asu_codes(question):
+    """Source prefixes of the programmes whose study plan contains the
+    ASU_n_XXX codes named in the question (empty if none)."""
+    codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
+    if not codes:
+        return set()
+    plans = {prefix: _plan_codes(prefix) for prefix in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX, CB_PREFIX)}
+    plans[BM_PREFIX] = set(asu_modules_by_programme().get(BM_PREFIX, {}))
+    plans["LLB-Hons-Law"] = set(asu_modules_by_programme().get("LLB-Hons-Law", {}))
+    return {prefix for prefix, plan in plans.items() if codes & plan}
+
+
 # A module heading in a BEng descriptor document: "Design and Practice
 # (ASU_4 DAP)" in Mechanical's, "Design and Practice ASU_4 DAP" (no
 # brackets, odd OCR spacing like "ASU_S _HUR") in Electrical's.
 _DESCRIPTOR_HEADING = re.compile(
     r"(?m)^[ \t]*([A-Z][^\n()]{2,80}?)[ \t]*\(?ASU[ _]?([S456])[ _]+([A-Z0-9]{3})\)?[ \t]*$")
+# ... and code first, in the Civil Engineering (Bridging) descriptors:
+# "ASU_6_SA1 Structural Design and Analysis 1"
+_DESCRIPTOR_HEADING_CODE_FIRST = re.compile(
+    r"(?m)^[ \t]*ASU[ _]?([S456])[ _]+([A-Z0-9]{3})[ \t]+([A-Z][^\n]{2,80}?)[ \t]*$")
 _described_asu_cache = None
 
 
@@ -1400,9 +1487,13 @@ def _descriptor_headings(prefix=None):
     them, or one programme's)."""
     found = {}
     for doc in _document_texts():
-        if re.search(r"Descriptor|Description", doc["source"]) and (prefix is None or doc["source"].startswith(prefix)):
+        # the Civil Bridging descriptor file is "Civil-Engineering-Bridging-1-5-8"
+        is_descriptor = re.search(r"Descriptor|Description", doc["source"]) or "Module Descriptors" in doc["text"]
+        if is_descriptor and (prefix is None or doc["source"].startswith(prefix)):
             for m in _DESCRIPTOR_HEADING.finditer(doc["text"]):
                 found.setdefault(_asu_code(m.group(2), m.group(3)), m.group(1).strip())
+            for m in _DESCRIPTOR_HEADING_CODE_FIRST.finditer(doc["text"]):
+                found.setdefault(_asu_code(m.group(1), m.group(2)), m.group(3).strip())
     return found
 
 
@@ -1574,7 +1665,8 @@ _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-An
 # and finance") and the brochures cover the same subject.
 _ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechanical-Engineering",
                                 "BEng-Hons-Architactural-Engineering",
-                                "BEng-Hons-Electrical-and-Electronic-Engineering")
+                                "BEng-Hons-Electrical-and-Electronic-Engineering",
+                                "Civil-Engineering-Bridging")
 _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
@@ -1672,6 +1764,11 @@ def _detect_program_prefix(text):
     (promote=False) whose keywords it also contains ("Bachelor of Computer
     Science Cyber Security Track" also says "bachelor of computer science")."""
     lowered = text.lower()
+    # BEng (Hons) Civil Engineering (Bridging) needs "bridging" AND "civil",
+    # which keyword lists can't express - and "bridging" alone is CS
+    # Bridging, "civil engineering" alone the main Civil programme
+    if re.search(CB_TRIGGER, lowered):
+        return ("Civil-Engineering-Bridging",), _ENGINEERING_FAMILY_PREFIXES, True
     matched = [(prefix, family, promote) for keywords, prefix, family, promote in _PROGRAM_FAMILIES
                if any(kw in lowered for kw in keywords)]
     if not matched:
@@ -1766,6 +1863,13 @@ def _demote_other_programmes(pool, question):
     requirements, and the model correctly said it couldn't find them."""
     named_sources = get_semester_plan_for_text(question)
     named = {_program_label(source) for source in named_sources} | named_programme_labels(question)
+    # A module code that belongs to ONE programme names that programme: asked
+    # "What is ASU_6_PRJ about?" (Civil Bridging's Project), the model blended
+    # in Mechanical's old "Project" (ASU_6_PRO) description from a semantic
+    # match (3 of 3). Shared codes (ASU_S_APM, ...) name no single programme.
+    owners = programmes_of_asu_codes(question)
+    if len(owners) == 1:
+        named |= {_program_label(owners.pop())}
     if not named:
         return pool
     keep, demoted = [], []

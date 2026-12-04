@@ -92,7 +92,7 @@ def live(runs=3):
     # Decided with Omar (2026-12-04): until ASU confirms, the bot says the
     # course count is unconfirmed and gives both the brochure's 49 and what
     # the current plan lists - never a single count as fact.
-    unconfirmed = re.compile(r"not (?:confirmed|definitively|clearly)|unconfirmed|غير مؤكد|غير محدد", re.I)
+    unconfirmed = re.compile(r"not (?:confirmed|definitively|clearly)|unconfirmed|غير مؤكد|غير محدد|غير موث|لا يمكن تحديد", re.I)
     for question in ("How many courses is Civil Engineering?", "كم عدد المواد في برنامج الهندسة المدنية؟"):
         for run in range(runs):
             answer = chat.ask(question, client)[0]

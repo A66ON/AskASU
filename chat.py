@@ -299,8 +299,11 @@ AI Track" - and keep that track name in the rewritten question. If they compare 
 two tracks, name both. Note that "Artificial Intelligence" on its own is also a \
 course (CSC 351) taught in both tracks - asking about that course is not the same as \
 asking about the AI track. There is also a Bridging Programme (for diploma/associate \
-degree holders entering Year 3): if the student mentions bridging, use the topic \
-"Bachelor of Computer Science Bridging Programme". Otherwise "Bachelor of Computer \
+degree holders entering Year 3): if the student mentions bridging (and not civil \
+engineering), use the topic "Bachelor of Computer Science Bridging Programme". If the \
+student mentions bridging together with civil engineering, the programme is the \
+"BEng (Hons) Civil Engineering (Bridging)" - a different, 2-year programme for diploma \
+holders; use that name. Otherwise "Bachelor of Computer \
 Science" means the general programme.
 
 Likewise the Bachelor of Business Administration has a Business Analytics track and a \
@@ -698,7 +701,10 @@ def ask(question, client, history=None, current_topic=""):
     # Courses" (also the old curriculum's) against the same 24 + 4 layout.
     is_count_question = (re.search(r"\b(?:how\s+many|number\s+of|count|total)\b", search_query, re.I)
                          and re.search(r"\b(?:courses?|modules?|subjects?|classes)\b", search_query, re.I))
-    for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering", r"\bcivil\s+engineering\b", 49),
+    # (the Civil Engineering (Bridging) brochure's "26 Courses" matches its plan
+    # - 23 modules + 3 HEC courses - so it gets no note)
+    for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering",
+                                                r"^(?![\s\S]*\bbridging\b)[\s\S]*\bcivil\s+engineering\b", 49),
                                                ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", 32),
                                                ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", 49),
                                                ("BEng (Hons) Electrical and Electronic Engineering",
@@ -713,6 +719,21 @@ def ask(question, client, history=None, current_topic=""):
                 "courses is not confirmed, give both of these, and suggest confirming with the College of "
                 "Engineering. Do not state a single course count as fact."
             )
+    # BEng (Hons) Civil Engineering (Bridging) has no fee table in the corpus
+    # (ASU publishes one - "Fees structure for bridging Engineering programs"
+    # - but it hasn't been added; left for the dedicated fees pass). Without
+    # this note the model quoted the Handbook's 6,750 BHD for the 4-year BEng
+    # Civil Engineering as the Bridging fee (3 of 3).
+    if (re.search(r"\bbridging\b[\s\S]*\bcivil\b|\bcivil\b[\s\S]*\bbridging\b", search_query, re.I)
+            and re.search(r"\b(?:fees?|costs?|tuition|price|pay|scholarships?|how\s+much|expensive)\b", search_query, re.I)):
+        user_message += (
+            "\n\nNote: the available documents contain no fee table for the BEng (Hons) Civil "
+            "Engineering (Bridging) programme. The BEng fee figures in the documents (the fee "
+            "table's 7,560 / 6,480 BD and the Handbook's 6,750 BHD) are for the 4-year BEng "
+            "programmes, not the Bridging programme. Say that the Bridging programme's fees are not "
+            "in the available documents and suggest contacting ASU; do not give another "
+            "programme's figures as its fees."
+        )
     # Asked "What are the entry requirements for Business Management?", the
     # model gave only the Foundation / Year 1 route in 5 of 9 runs and called
     # Level 4 "the fourth year" in 2 - the brochure lists two routes, and the

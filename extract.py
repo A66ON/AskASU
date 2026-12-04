@@ -58,6 +58,7 @@ TEXT_LAYER_PAGES = {
     "BEng-Hons-Civil-Engineering-Brochure.pdf": {1},
     "BEng-Hons-Mechanical-Engineering-Brochure.pdf": {1},  # same template, same badge strip
     "BEng-Hons-Electrical-and-Electronic-Engineering-Brochure.pdf": {1},
+    "Civil-Engineering-Bridging01.pdf": {1},  # Civil Engineering (Bridging) brochure
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
@@ -94,6 +95,12 @@ SOURCE_TEXT_CORRECTIONS = {
          "OCR dropped the 'Entry Requirements' banner"),
         ("HumanResourcesManager", "Human Resources Manager", "OCR ran the words together"),
         ("3 A-levels —- CCC", "3 A-levels - CCC", "OCR read the dash as '—-'"),
+    ],
+    # BEng (Hons) Civil Engineering (Bridging) module descriptors: OCR ran a
+    # code into its title / read a stray underscore (checked on the page)
+    "Civil-Engineering-Bridging-1-5-8.pdf": [
+        ("ASU_5_HYDHydraulics", "ASU_5_HYD Hydraulics", "OCR dropped the space after the code"),
+        ("ASU_6_CEM _Civil Engineering Materials", "ASU_6_CEM Civil Engineering Materials", "OCR read a stray '_'"),
     ],
     "BEng-Hons-Architactural-Engineering-Brochure.pdf": [
         ("1. Architectural Engineer", "Career Paths\n1. Architectural Engineer",
@@ -238,6 +245,11 @@ TRANSCRIBED_PAGES = {
     "BEng-Hons-Architactural-Engineering-Study-Plan.pdf": {1: "data/transcriptions/BEng-Hons-Architactural-Engineering-Study-Plan.txt"},
     "BEng-Hons-Electrical-and-Electronic-Engineering-Study-Plan.pdf": {
         1: "data/transcriptions/BEng-Hons-Electrical-and-Electronic-Engineering-Study-Plan.txt"},
+    # BEng (Hons) Civil Engineering (Bridging): image-only plan over 2 pages;
+    # a "Credit" column (10 / 20), not CATS, and no printed totals
+    "Civil-Engineering-Bridging-3-4.pdf": {
+        1: "data/transcriptions/Civil-Engineering-Bridging-3-4-p1.txt",
+        2: "data/transcriptions/Civil-Engineering-Bridging-3-4-p2.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
@@ -245,9 +257,15 @@ def verify_study_plan_totals(transcription, label):
     module CATS must add up to the printed semester total, and each year's to
     the printed year total. Catches a dropped, duplicated or mis-typed row."""
     problems = []
-    rows = re.findall(r"(?m)^Year (\d), (Semester \d|Summer): .* - (\d+) CATS", transcription)
-    for year, sem1, sem2, total in re.findall(
-            r"(?m)^Year (\d) total: Semester 1 (\d+) CATS, Semester 2 (\d+) CATS, year (\d+) CATS", transcription):
+    rows = re.findall(r"(?m)^Year (\d), (Semester \d|Summer): .* - (\d+) (?:CATS|credits)", transcription)
+    totals = re.findall(
+            r"(?m)^Year (\d) total: Semester 1 (\d+) CATS, Semester 2 (\d+) CATS, year (\d+) CATS", transcription)
+    if rows and not totals:
+        # the Civil Engineering (Bridging) plan prints no totals - nothing to
+        # check against; transcribed and checked by eye only
+        print(f"  transcription check for {label}: no printed totals to check ({len(rows)} rows, checked by eye)")
+        return
+    for year, sem1, sem2, total in totals:
         for semester, printed in (("Semester 1", sem1), ("Semester 2", sem2)):
             got = sum(int(c) for y, s, c in rows if y == year and s == semester)
             if got != int(printed):
