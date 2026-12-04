@@ -1,0 +1,13 @@
+PhD in Public Law - Study Plan, Programme Elective Courses (9 Credit Hours).
+The student chooses 3 of these 8 courses, one for each elective slot in the schedule. Each line is one row: course code, course title (as the plan prints it), credit hours, prerequisite.
+Credit hours: 3 each (the printed "ASU" column shows 10 and the last column 3 - or 2 for PPL762 and PPL771 - the same swapped columns as the schedule; the column headings on this page are also misprinted as "ASU NQF / NQF NQF / NQF Year 1").
+
+Elective Program Courses (9 credit hours - the student chooses 3 of these 8 courses):
+Elective: PPL733 Advanced Studies in Cybercrime Law - 3 credit hours, no prerequisite (the course description calls it "Advanced Studies in Information Technology Crimes")
+Elective: PPL734 Advanced Studies in Offenses against the Security of the State - 3 credit hours, no prerequisite (the course description calls it "Advanced Studies in Crimes against State Security")
+Elective: PPL763 Advanced Studies in International Environmental Law - 3 credit hours, no prerequisite
+Elective: PPL762 Advanced Studies in International Humanitarian Law - 3 credit hours, no prerequisite
+Elective: PPL743 Advanced Studies in a Public Office - 3 credit hours, no prerequisite (the course description calls it "Advanced Studies in Public Service Law")
+Elective: PPL752 Advanced Studies in Constitutional Judiciary - 3 credit hours, no prerequisite
+Elective: PPL704 Advanced Studies in Media Legislation - 3 credit hours, no prerequisite
+Elective: PPL771 Advanced Studies in Public Finance and Tax Legislation - 3 credit hours, no prerequisite

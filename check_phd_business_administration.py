@@ -72,7 +72,7 @@ def deterministic():
 
 
 NOT_FOUND = re.compile(r"not (?:listed|included|available|provided|stated|in the)|isn['’]?t (?:listed|included)|"
-                       r"do(?:es)? not (?:include|list|contain)|no fee", re.I)
+                       r"do(?:es)? not (?:include|list|contain|provide)|no fee", re.I)
 
 
 def live(runs=3):

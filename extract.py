@@ -184,6 +184,58 @@ SOURCE_TEXT_CORRECTIONS = {
          "7. Assistant University Professor\n8. Financial Expert\n",
          "3-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
     ],
+    # PhD in Public Law brochure: a clean text layer (no "(cid:N)" tokens),
+    # but the sidebar's contacts are interleaved with the programme boxes and
+    # the box labels are separated from their values - rewritten in the same
+    # "Label: value" form as the PhD in Accounting brochure, as the page shows
+    "PhD-in-Public-Law-Brochure.pdf": [
+        ("Dr. Amjad Al-Nagrash\nPhD in Public Law\n+973 16036127\namjad.alnagrash@asu.edu.bh\nProgramme Details\n"
+         "Dr. Husein Bani Issa\nFinal Qualification Language of Study Mode of Study\n"
+         "PhD in Public Law Arabic Full Time +973 16036122\nProgramme Structure\nhussain.baniessa@asu.edu.bh\n"
+         "Study Period Total Credit Hours Number of Courses\n3 Years 54 Credit Hours 12 Courses+ Dissertation\n",
+         "PhD in Public Law\n"
+         "Programme Coordinator: Dr. Amjad Al-Nagrash | Office Number: +973 16036127 | Email: amjad.alnagrash@asu.edu.bh\n"
+         "Head of Department: Dr. Husein Bani Issa | Office Number: +973 16036122 | Email: hussain.baniessa@asu.edu.bh\n"
+         "Programme Details\n"
+         "Final Qualification: PhD in Public Law | Language of Study: Arabic | Mode of Study: Full Time\n"
+         "Programme Structure\n"
+         "Study Period: 3 Years | Total Credit Hours: 54 Credit Hours | "
+         "Number of Courses: 12 Courses + Dissertation (18 Credit Hours)\n",
+         "sidebar contacts interleaved with the programme boxes; labels and values rejoined as the page shows them"),
+        # the font's apostrophe / quotes come out as single guillemets
+        ("‹Very Good›", "'Very Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, Master's, University's)"),
+        # the accreditation badge strip: its curved captions come out as
+        # letter soup
+        ("3IN THE0 TOP 301+\nK th in e g g d lo o b m a o l a f c B c a r h e r d a i i t n a t a io c n hi f e r v o e m "
+         "d R Q a S te R d a 5 ti n St g a S rs y i s n te t m he A R r a a n b R k e R a d e n g k 3 i i 0 n o t n g h s "
+         "U i 2 n n 0 i t 2 v h e 6 e r s Q it S y Ra W n R k o a e r n d ld k 6 i U n 1 g n 3 s i i v n 2 e 0 t r h s 2 i "
+         "6 e ty Q S t U R h a n e n i v T k e i e m r d s e i t 3 s y 0 H I 1 m i + g p h W a e c o r t r E l R d d a w "
+         "u n c i k d a i t e n i o g in n s\nthe British Quality Assurance\nAgency for Higher Education\n(QAA)",
+         "", "badge strip captions (curved text) extracted as letter fragments"),
+        # page 2: 2-column Career Paths list with wrapped items, interleaved
+        ("1. Judge Organisations\n2. Lawyer 6. Assistant University Professor\n"
+         "3. Specialised International Arbitrator 7. Legal Advisor in Finance, Banking & Insurance\n"
+         "4. Specialised Legal Consultant Sectors\n5. Legal Expert for Human Rights & International\n",
+         "1. Judge\n2. Lawyer\n3. Specialised International Arbitrator\n4. Specialised Legal Consultant\n"
+         "5. Legal Expert for Human Rights & International Organisations\n6. Assistant University Professor\n"
+         "7. Legal Advisor in Finance, Banking & Insurance Sectors\n",
+         "2-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
+    ],
+    # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
+    # Legislation" is printed with the PhD in Business Administration's PBA733
+    # Insurance and Risk Management description (condensed - insurance,
+    # banking, takaful, risk management; nothing about media law). HELD BACK
+    # pending Omar's decision on how the bot should answer about PPL704; until
+    # then the course has its plan row (title, elective) but no description.
+    "PhD-in-Public-Law-Course-Descriptions.pdf": [
+        ("PPL 704 Advanced Studies in Media Legislation\n\nIntroduces insurance services and their marketing concept, "
+         "compares capitalist and socialist\neconomic systems, covers the concept of social solidarity from an economic "
+         "perspective, studies the\nbanking system, and covers the philosophy, objectives and types of insurance "
+         "(commercial,\ncooperative, social, takaful, reinsurance), insurance management principles, risk management\n"
+         "analysis and comparative strategies.\n\nPrerequisite: None\n\n",
+         "", "HELD BACK: PPL704's printed description is PBA733 Insurance and Risk Management's (wrong subject)"),
+    ],
     "BEng-Hons-Architactural-Engineering-Brochure.pdf": [
         ("1. Architectural Engineer", "Career Paths\n1. Architectural Engineer",
          "OCR dropped the 'Career Paths' banner"),
@@ -352,6 +404,12 @@ TRANSCRIBED_PAGES = {
     "PhD-in-Accounting-Study-Plan.pdf": {
         1: "data/transcriptions/PhD-in-Accounting-Study-Plan-p1.txt",
         2: "data/transcriptions/PhD-in-Accounting-Study-Plan-p2.txt"},
+    # PhD in Public Law: image-only schedule (page 1) + elective table (page 2);
+    # no separate compulsory table. Its ASU Credit / NQF Level columns are
+    # printed swapped (10 / 3) - see the transcription's header
+    "PhD-in-Public-Law-Study-Plan.pdf": {
+        1: "data/transcriptions/PhD-in-Public-Law-Study-Plan-p1.txt",
+        2: "data/transcriptions/PhD-in-Public-Law-Study-Plan-p2.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

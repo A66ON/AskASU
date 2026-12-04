@@ -68,7 +68,8 @@ def deterministic():
     check(r._detect_program_prefix("PhD in Accounting entry requirements")[0] == (ACC,), "PhD + accounting -> PhD in Accounting")
     check(r._detect_program_prefix("What is Managerial Accounting in the PhD in Business Administration?")[0] == (BA,),
           "PhD + business administration (even with 'accounting' in a course name) -> PhD in Business Administration")
-    check(set(r._detect_program_prefix("What PhD programmes does ASU offer?")[0]) == {ACC, BA}, "bare PhD -> both")
+    check({ACC, BA} <= set(r._detect_program_prefix("What PhD programmes does ASU offer?")[0]),
+          "bare PhD -> both (and the PhD in Public Law)")
     check(r._detect_program_prefix("Bachelor in Accounting entry requirements")[0] == ("Bachelor-of-Accounting",),
           "the Bachelor in Accounting still routes to itself")
     top = r.retrieve("Is PAC713 compulsory in the PhD in Accounting?")[:6]
