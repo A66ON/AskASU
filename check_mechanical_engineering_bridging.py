@@ -48,8 +48,8 @@ def deterministic():
     check(any(p.startswith("BEng (Hons) Electrical") for p, c, _ in
               r.outdated_modules_asked("What is Innovation and Enterprise in BEng Electrical and Electronic Engineering?")),
           "IAE in Electrical context: still 'old'")
-    check(not r.outdated_modules_asked("What is ASU_6_PRO about?") and r.programmes_of_asu_codes("What is ASU_6_PRO?") == {r.MB_PREFIX},
-          "bare ASU_6_PRO: not 'old', owned by Mechanical Bridging")
+    check(not r.outdated_modules_asked("What is ASU_6_PRO about?") and r.MB_PREFIX in r.programmes_of_asu_codes("What is ASU_6_PRO?"),
+          "bare ASU_6_PRO: not 'old', owned by Mechanical Bridging (Electrical Bridging uses it too)")
     check(any(c == "ASU_6_PRO" for _, c, _ in r.outdated_modules_asked("BEng (Hons) Mechanical Engineering - what is ASU_6_PRO?")),
           "ASU_6_PRO named with the 4-year programme: still 'old' there")
     check(not r.dual_award_fee_rows("How much does the Mechanical Engineering Bridging programme cost?"),
@@ -68,8 +68,10 @@ def live(runs=3):
     print(f"Live model checks ({runs} runs each)")
     for run in range(runs):
         answer = chat.ask("What is Innovation and Enterprise in the Mechanical Engineering Bridging programme?", client)[0]
-        check("commercial" in answer.lower() and not re.search(r"not (?:in|part of|listed in)[^.]*current", answer, re.I),
-              f"IAE: described, not called old - run {run + 1}")
+        ok = "commercial" in answer.lower() and not re.search(r"not (?:in|part of|listed in)[^.]*current", answer, re.I)
+        check(ok, f"IAE: described, not called old - run {run + 1}")
+        if not ok:
+            print("        answer was:", " ".join(answer.split()))
     for run in range(runs):
         answer = chat.ask("When do I take the Project in the Mechanical Engineering Bridging programme?", client)[0]
         ok = re.search(r"Year\s*2|second year|year two", answer, re.I) is not None
@@ -93,7 +95,7 @@ def live(runs=3):
         # mentioning the 4-year figures is fine if the answer says they're the
         # 4-year programmes' ("The fee tables you have show the 4-year BEng...")
         contrast = re.search(r"4.year|four.year|regular", answer, re.I) is not None
-        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn'?t (?:listed|included)|no fee",
+        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee",
                                  answer, re.I) is not None
         ok = says_missing and (not borrowed or contrast)
         check(ok, f"fees: 'not in the documents', no 4-year BEng figures as its own - run {run + 1}")

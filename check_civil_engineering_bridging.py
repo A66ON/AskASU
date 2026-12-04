@@ -56,7 +56,7 @@ def deterministic():
     check(any("IELTS" in c["text"] for c in entry), "entry question gets the IELTS 6.0 chunk")
 
 
-NOT_FOUND = re.compile(r"not (?:listed|included|available|provided|in the)|isn'?t (?:listed|included)|no fee", re.I)
+NOT_FOUND = re.compile(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee", re.I)
 
 
 def live(runs=3):
@@ -95,7 +95,7 @@ def live(runs=3):
         # mentioning the 4-year figures is fine if the answer says they're the
         # 4-year programmes' ("The fee tables you have show the 4-year BEng...")
         contrast = re.search(r"4.year|four.year|regular", answer, re.I) is not None
-        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn'?t (?:listed|included)|no fee",
+        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee",
                                  answer, re.I) is not None
         ok = says_missing and (not borrowed or contrast)
         check(ok, f"fees: 'not in the documents', no 4-year BEng figures as its own - run {run + 1}")

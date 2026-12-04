@@ -61,6 +61,7 @@ TEXT_LAYER_PAGES = {
     "Civil-Engineering-Bridging01.pdf": {1},  # Civil Engineering (Bridging) brochure
     "Mechanical-Engineering-Bridging01.pdf": {1},  # Mechanical Engineering (Bridging) brochure
     "Architectural-Engineering-Bridging01.pdf": {1},  # Architectural Engineering (Bridging) brochure
+    "Electrical-Electronic-Engineering-Bridging01.pdf": {1},  # Electrical (Bridging) brochure
 }
 # Of the TEXT_LAYER_PAGES, those where "(cid:N)" tokens also sit at the start
 # of a REAL line ("(cid:3)(cid:41)... Language of Study Mode of Study Dr.
@@ -286,6 +287,9 @@ TRANSCRIBED_PAGES = {
     "Architectural-Engineering-Bridging02.pdf": {
         1: "data/transcriptions/Architectural-Engineering-Bridging02-p1.txt",
         2: "data/transcriptions/Architectural-Engineering-Bridging02-p2.txt"},
+    # BEng (Hons) Electrical and Electronic Engineering (Bridging): 1 page
+    "Electrical-Electronic-Engineering-Bridging02.pdf": {
+        1: "data/transcriptions/Electrical-Electronic-Engineering-Bridging02.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

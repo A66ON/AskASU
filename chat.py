@@ -304,8 +304,10 @@ engineering), use the topic "Bachelor of Computer Science Bridging Programme". I
 student mentions bridging together with civil engineering, the programme is the \
 "BEng (Hons) Civil Engineering (Bridging)" - a different, 2-year programme for diploma \
 holders; use that name. Likewise bridging together with mechanical engineering is the \
-"BEng (Hons) Mechanical Engineering (Bridging)", and bridging together with \
-architectural engineering is the "BEng (Hons) Architectural Engineering (Bridging)". Otherwise "Bachelor of Computer \
+"BEng (Hons) Mechanical Engineering (Bridging)", bridging together with \
+architectural engineering is the "BEng (Hons) Architectural Engineering (Bridging)", and \
+bridging together with electrical (or electrical and electronic) engineering is the \
+"BEng (Hons) Electrical and Electronic Engineering (Bridging)". Otherwise "Bachelor of Computer \
 Science" means the general programme.
 
 Likewise the Bachelor of Business Administration has a Business Analytics track and a \
@@ -712,6 +714,7 @@ def ask(question, client, history=None, current_topic=""):
                                                ("BEng (Hons) Architectural Engineering",
                                                 r"^(?![\s\S]*\bbridging\b)[\s\S]*\barchitectural\s+engineering\b", 49),
                                                ("BEng (Hons) Electrical and Electronic Engineering",
+                                                r"^(?![\s\S]*\bbridging\b)[\s\S]*"
                                                 r"(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b", 32)):
         if is_count_question and re.search(trigger, search_query, re.I):
             user_message += (
@@ -731,30 +734,35 @@ def ask(question, client, history=None, current_topic=""):
     # (Hons) Mechanical Engineering (Bridging).
     is_fee_question = re.search(r"\b(?:fees?|costs?|tuition|price|pay|scholarships?|how\s+much|expensive)\b",
                                 search_query, re.I)
-    for subject in ("Civil", "Mechanical", "Architectural"):
-        if is_fee_question and re.search(rf"\bbridging\b[\s\S]*\b{subject}\b|\b{subject}\b[\s\S]*\bbridging\b",
+    for word, name in (("civil", "Civil Engineering"), ("mechanical", "Mechanical Engineering"),
+                       ("architectural", "Architectural Engineering"),
+                       ("electric(?:al)?", "Electrical and Electronic Engineering")):
+        if is_fee_question and re.search(rf"\bbridging\b[\s\S]*\b{word}\b|\b{word}\b[\s\S]*\bbridging\b",
                                          search_query, re.I):
             user_message += (
-                f"\n\nNote: the available documents contain no fee table for the BEng (Hons) {subject} "
-                "Engineering (Bridging) programme. The BEng fee figures in the documents (the fee "
+                f"\n\nNote: the available documents contain no fee table for the BEng (Hons) {name} "
+                "(Bridging) programme. The BEng fee figures in the documents (the fee "
                 "table's 7,560 / 6,480 BD and the Handbook's 6,750 BHD) are for the 4-year BEng "
                 "programmes, not the Bridging programme. Say that the Bridging programme's fees are not "
                 "in the available documents and suggest contacting ASU; do not give another "
                 "programme's figures as its fees."
             )
-    # BEng (Hons) Mechanical Engineering (Bridging)'s ASU_6_PRO Project: its
-    # descriptor says the module "will spread over the first and second
-    # semesters of Year 4" - the 4-year programme's wording. In the Bridging
-    # plan it is a single 40-credit row in Year 2, First Semester (Level 6).
+    # ASU_6_PRO Project in the Mechanical and Electrical Bridging programmes:
+    # both descriptors say the module "will spread over the first and second
+    # semesters of Year 4" (same boilerplate - the 4-year programme's
+    # wording). Both Bridging plans list it as a single 40-credit row in
+    # Year 2, First Semester (Level 6).
+    pro_bridging = re.search(r"\bbridging\b[\s\S]*\b(?:mechanical|electric(?:al)?)\b"
+                             r"|\b(?:mechanical|electric(?:al)?)\b[\s\S]*\bbridging\b", search_query, re.I)
     if (re.search(r"\bASU[ _]?6[ _]+PRO\b", search_query, re.I)
-            or (re.search(r"\bbridging\b[\s\S]*\bmechanical\b|\bmechanical\b[\s\S]*\bbridging\b", search_query, re.I)
-                and re.search(r"\bproject\b", search_query, re.I))):
+            or (pro_bridging and re.search(r"\bproject\b", search_query, re.I))):
         user_message += (
-            "\n\nNote: in the BEng (Hons) Mechanical Engineering (Bridging) study plan, ASU_6_PRO "
-            "Project is listed in Year 2, First Semester (Level 6, 40 credits). Its module descriptor "
-            "says it spreads over the first and second semesters of \"Year 4\" - that wording comes "
-            "from the 4-year programme. If you mention when it is taken, give the study plan's Year 2, "
-            "First Semester, and note that the descriptor's wording differs."
+            "\n\nNote: in the BEng (Hons) Mechanical Engineering (Bridging) and Electrical and "
+            "Electronic Engineering (Bridging) study plans, ASU_6_PRO Project is listed in Year 2, First "
+            "Semester (Level 6, 40 credits). Its module descriptors say it spreads over the first and "
+            "second semesters of \"Year 4\" - that wording comes from the 4-year programmes. If you "
+            "mention when it is taken, give the study plan's Year 2, First Semester, and note that the "
+            "descriptor's wording differs."
         )
     # Asked "What are the entry requirements for Business Management?", the
     # model gave only the Foundation / Year 1 route in 5 of 9 runs and called

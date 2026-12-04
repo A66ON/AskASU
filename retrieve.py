@@ -695,6 +695,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "Civil-Engineering-Bridging": "BEng Hons Civil Engineering Bridging",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
+    "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
 }
 
 
@@ -1049,13 +1050,13 @@ _KEYWORD_GUARANTEED_PHRASES = [
     ),
     # and BEng (Hons) Electrical and Electronic Engineering
     (
-        re.compile(r"(?=.*(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b)"
+        re.compile(r"^(?!.*\bbridging\b)(?=.*(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b)"
                    r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer|cats|internship)\b)", re.I),
         re.compile(r"\bASU_[S456]_[A-Z0-9]{3}\b"),
         "BEng-Hons-Electrical-and-Electronic-Engineering-Study-Plan",
     ),
     (
-        re.compile(r"(?=.*(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b)"
+        re.compile(r"^(?!.*\bbridging\b)(?=.*(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b)"
                    r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
         re.compile(r"Career Paths"),
         "BEng-Hons-Electrical-and-Electronic-Engineering",
@@ -1120,6 +1121,25 @@ _KEYWORD_GUARANTEED_PHRASES = [
                    r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|ielts|qualifications?|diploma)\b)", re.I),
         re.compile(r"Entry Requirements|IELTS"),
         "Architectural-Engineering-Bridging01",
+    ),
+    # BEng (Hons) Electrical and Electronic Engineering (Bridging): the same three
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\belectric(?:al)?\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|summer|credits?|internship|hec)\b)", re.I),
+        re.compile(r"\bASU_[S456]_[A-Z0-9]{3}\b"),
+        "Electrical-Electronic-Engineering-Bridging02",
+    ),
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\belectric(?:al)?\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "Electrical-Electronic-Engineering-Bridging01",
+    ),
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\belectric(?:al)?\b)"
+                   r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|ielts|qualifications?|diploma)\b)", re.I),
+        re.compile(r"Entry Requirements|IELTS"),
+        "Electrical-Electronic-Engineering-Bridging01",
     ),
 ]
 
@@ -1370,13 +1390,15 @@ def asu_codes_named_by_title(question):
                              (MB_TRIGGER, {**_descriptor_headings(MB_PREFIX), **mechanical_bridging_modules(),
                                            **civil_bridging_hec_courses(MB_PREFIX)}),
                              (AB_TRIGGER, {**_descriptor_headings(AB_PREFIX), **architectural_bridging_modules(),
-                                           **civil_bridging_hec_courses(AB_PREFIX)})):
+                                           **civil_bridging_hec_courses(AB_PREFIX)}),
+                             (EB_TRIGGER, {**_descriptor_headings(EB_PREFIX), **electrical_bridging_modules(),
+                                           **civil_bridging_hec_courses(EB_PREFIX)})):
         if re.search(trigger, question, re.I):
             # Civil Bridging: one-word titles too ("Foundations", "Hydraulics")
             # - asked in Arabic about "Foundations", the description wasn't
             # retrieved and one of 3 answers invented one. Its titles are all
             # described, so a broader match can't trigger a wrong note.
-            min_words = 1 if trigger in (CB_TRIGGER, MB_TRIGGER, AB_TRIGGER) else 2
+            min_words = 1 if trigger in (CB_TRIGGER, MB_TRIGGER, AB_TRIGGER, EB_TRIGGER) else 2
             for code, title in modules.items():
                 key = _title_key(title.split(" Or ")[0])
                 if len(key.split()) >= min_words and f" {key} " in q:
@@ -1419,7 +1441,14 @@ AB_TRIGGER = r"\bbridging\b[\s\S]*\barchitectural\b|\barchitectural\b[\s\S]*\bbr
 # "Electrical and Electronic Engineering", "Electrical & Electronic ...",
 # "Electrical Engineering" - but NOT "Introduction to Electrical and
 # Electronic Engineering", a Mechanical Engineering module
-EE_TRIGGER = r"(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b"
+# main (4-year) Electrical and Electronic Engineering - NOT its Bridging
+# programme, whose plan uses codes that are "old" for the 4-year plan
+# (ASU_6_DSD, ASU_6_IAE, ...): naming the 4-year programme flags them old,
+# naming the Bridging programme must not
+EE_TRIGGER = (r"^(?![\s\S]*\bbridging\b)[\s\S]*"
+              r"(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b")
+EB_PREFIX = "Electrical-Electronic-Engineering-Bridging"
+EB_TRIGGER = r"\bbridging\b[\s\S]*\belectric(?:al)?\b|\belectric(?:al)?\b[\s\S]*\bbridging\b"
 
 # Codes that differ between a study plan and the descriptor document that
 # describes the same module (same title): Mechanical's plan says ASU_5_EDE
@@ -1442,7 +1471,8 @@ _MODULE_CODE_ALIASES = {
 # Study-plan file of each programme whose plan isn't named "...-Study-Plan"
 _PLAN_SOURCES = {"Civil-Engineering-Bridging": "Civil-Engineering-Bridging-3-4",
                  "Mechanical-Engineering-Bridging": "Mechanical-Engineering-Bridging-3",
-                 "Architectural-Engineering-Bridging": "Architectural-Engineering-Bridging02"}
+                 "Architectural-Engineering-Bridging": "Architectural-Engineering-Bridging02",
+                 "Electrical-Electronic-Engineering-Bridging": "Electrical-Electronic-Engineering-Bridging02"}
 
 
 def _is_plan_source(source, prefix):
@@ -1501,6 +1531,10 @@ def architectural_bridging_modules():
     return _transcribed_plan_modules(AB_PREFIX)
 
 
+def electrical_bridging_modules():
+    return _transcribed_plan_modules(EB_PREFIX)
+
+
 def civil_bridging_hec_courses(prefix=None):
     """{code: title} of the Civil Bridging plan's HEC compulsory rows
     ("HEC compulsory: ASU_S_BCH Bahrain Civilization and History - 0
@@ -1525,7 +1559,7 @@ def programmes_of_asu_codes(question):
     if not codes:
         return set()
     plans = {prefix: _plan_codes(prefix)
-             for prefix in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX, CB_PREFIX, MB_PREFIX, AB_PREFIX)}
+             for prefix in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX, CB_PREFIX, MB_PREFIX, AB_PREFIX, EB_PREFIX)}
     plans[BM_PREFIX] = set(asu_modules_by_programme().get(BM_PREFIX, {}))
     plans["LLB-Hons-Law"] = set(asu_modules_by_programme().get("LLB-Hons-Law", {}))
     return {prefix for prefix, plan in plans.items() if codes & plan}
@@ -1642,7 +1676,7 @@ def outdated_modules_asked(question, programme_text=""):
     # incl. the Bridging plans: Mechanical Bridging still uses ASU_5_END,
     # ASU_5_INT and ASU_6_PRO - "old" for the 4-year Mechanical plan only
     current_anywhere = set().union(*(_plan_codes(p) for p in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX,
-                                                              CB_PREFIX, MB_PREFIX, AB_PREFIX)))
+                                                              CB_PREFIX, MB_PREFIX, AB_PREFIX, EB_PREFIX)))
     current_anywhere |= {_MODULE_CODE_ALIASES.get(c) for c in current_anywhere}
     found = []
     for programme, trigger, prefix in _PARTIAL_DESCRIPTOR_PROGRAMMES:
@@ -1731,7 +1765,7 @@ _ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechan
                                 "BEng-Hons-Architactural-Engineering",
                                 "BEng-Hons-Electrical-and-Electronic-Engineering",
                                 "Civil-Engineering-Bridging", "Mechanical-Engineering-Bridging",
-                                "Architectural-Engineering-Bridging")
+                                "Architectural-Engineering-Bridging", "Electrical-Electronic-Engineering-Bridging")
 _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
@@ -1834,7 +1868,8 @@ def _detect_program_prefix(text):
     # Bridging, "civil engineering" alone the main Civil programme
     bridging = tuple(prefix for prefix, trigger in (("Civil-Engineering-Bridging", CB_TRIGGER),
                                                     ("Mechanical-Engineering-Bridging", MB_TRIGGER),
-                                                    ("Architectural-Engineering-Bridging", AB_TRIGGER))
+                                                    ("Architectural-Engineering-Bridging", AB_TRIGGER),
+                                                    ("Electrical-Electronic-Engineering-Bridging", EB_TRIGGER))
                      if re.search(trigger, lowered))
     if bridging:
         return bridging, _ENGINEERING_FAMILY_PREFIXES, True
