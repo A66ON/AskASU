@@ -10,8 +10,8 @@ not invent a description from the title.
 
 The brochure says "150 Credit Hours / 49 Courses" - the OLD curriculum's
 totals - while the new study plan has 28 rows (24 modules of 20 CATS + 4 of
-0 CATS) and prints no module count. The course-count question is reported
-as a FLAG, not a pass/fail: which number is right is ASU's call.
+0 CATS) and prints no module count. Until ASU confirms which is
+right, the bot must say the course count is unconfirmed and give both.
 """
 import os
 import re
@@ -88,18 +88,17 @@ def live(runs=3):
         missing = [x for x in roles if x.lower() not in answer.lower()]
         check(not missing, f"careers: the brochure's 10 roles - run {run + 1}" + (f" (missing {missing})" if missing else ""))
 
-    print("FLAG - course count (brochure '49 Courses' is the old curriculum's; not pass/fail)")
-    counts = []
-    for run in range(runs):
-        answer = chat.ask("How many courses is Civil Engineering?", client)[0]
-        numbers = re.findall(r"\b(\d{2})\s+(?:distinct\s+)?(?:courses|modules)\b", answer)
-        counts.append(numbers)
-        brochure = "49" in answer
-        print(f"  run {run + 1}: counts given {numbers or 'none'}; quotes the brochure's 49: {brochure}"
-              + ("; mentions both numbers - CONTRADICTION SURFACED" if brochure and any(n != "49" for n in numbers) else ""))
-        print("        answer was:", answer.replace("\n", " "))
-    if len({tuple(c) for c in counts}) > 1:
-        print("  FLAG: the count differs between runs - the plan prints no module count, so the model counts rows itself")
+    # Decided with Omar (2026-12-04): until ASU confirms, the bot says the
+    # course count is unconfirmed and gives both the brochure's 49 and what
+    # the current plan lists - never a single count as fact.
+    unconfirmed = re.compile(r"not (?:confirmed|definitively|clearly)|unconfirmed|غير مؤكد|غير محدد", re.I)
+    for question in ("How many courses is Civil Engineering?", "كم عدد المواد في برنامج الهندسة المدنية؟"):
+        for run in range(runs):
+            answer = chat.ask(question, client)[0]
+            ok = bool(unconfirmed.search(answer)) and "49" in answer and "24" in answer
+            check(ok, f"course count: 'not confirmed' + brochure's 49 + plan's 24 modules - {question[:30]}... run {run + 1}")
+            if not ok:
+                print("        answer was:", " ".join(answer.split()))
 
 
 if __name__ == "__main__":

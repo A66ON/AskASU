@@ -682,6 +682,23 @@ def ask(question, client, history=None, current_topic=""):
     # the BA (Hons) Business Management, so the documents give each module's
     # title, code, level and credits only. Its codes (ASU_6_SML) aren't
     # CODE_PATTERN codes, so they need their own check.
+    # BEng (Hons) Civil Engineering course count: the brochure's "49 Courses"
+    # is the OLD curriculum's total, and the new study plan prints no count.
+    # Asked "How many courses is Civil Engineering?", the model counted the
+    # plan's rows itself and gave 28, 29 or 24 depending on the run. Decided
+    # with Omar (2026-12-04): say the count is unconfirmed until ASU replies.
+    if (re.search(r"\bcivil\s+engineering\b", search_query, re.I)
+            and re.search(r"\b(?:how\s+many|number\s+of|count|total)\b", search_query, re.I)
+            and re.search(r"\b(?:courses?|modules?|subjects?|classes)\b", search_query, re.I)):
+        user_message += (
+            "\n\nNote: the number of courses in the BEng (Hons) Civil Engineering is not confirmed by the "
+            "available documents. The programme brochure says 49 courses, but that does not match the "
+            "current study plan, which prints no total: it lists 24 modules worth 20 CATS each (480 CATS "
+            "in all) plus four 0-CATS requirements (Bahrain Civilisation and History, Human Rights, "
+            "Arabic Language, and the Year 3 Internship). Say that the exact number of courses is not "
+            "confirmed, give both of these, and suggest confirming with the College of Engineering. Do "
+            "not state a single course count as fact."
+        )
     # Asked "What are the entry requirements for Business Management?", the
     # model gave only the Foundation / Year 1 route in 5 of 9 runs and called
     # Level 4 "the fourth year" in 2 - the brochure lists two routes, and the
