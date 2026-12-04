@@ -23,6 +23,7 @@ from retrieve import (
     business_management_plan_reference,
     dual_award_fee_rows,
     programme_fee_lines,
+    phd_status_differences,
     BM_PREFIX,
     retrieve,
     get_relevant_glossary,
@@ -315,9 +316,11 @@ Human Resources track. Name the track in the topic and rewritten question ("Bach
 of Business Administration Business Analytics Track" / "... Human Resources Track") \
 when the student is asking about one. "Human Resources Management" on its own is also \
 a course (BA 231) in all three - asking about that course is not the same as asking \
-about the Human Resources track. A PhD / doctorate / doctoral question is the "PhD in \
-Business Administration" (a 3-year doctoral programme, course codes like PBA701) - never \
-rewrite it as the Bachelor. Otherwise "Bachelor of Business Administration" means \
+about the Human Resources track. ASU has two PhD programmes: the "PhD in Business \
+Administration" and the "PhD in Accounting" (3-year doctoral programmes, course codes \
+like PBA701 / PAC713). A PhD / doctorate / doctoral question is one of these - never \
+rewrite it as a Bachelor. Name the one the student means; if they don't say which, \
+keep "PhD" without guessing. Otherwise "Bachelor of Business Administration" means \
 the general programme.
 
 ASU also has two different accounting degrees: the "Bachelor in Accounting and \
@@ -754,13 +757,26 @@ def ask(question, client, history=None, current_topic=""):
     # does the PhD in Business Administration cost?", the model gave the
     # Bachelor's 92.700 BD per credit hour (2 of 2) and once the Bachelor's
     # 135 credit hours.
+    # PhD course codes whose status differs by programme (PAC713: compulsory in
+    # the PhD in Accounting, elective in the PhD in Business Administration;
+    # PBA751 the other way round) - same idea as the "prerequisite differs
+    # by programme" note above.
+    for code, by_programme in phd_status_differences(retrieval_question):
+        parts = "; ".join(f"{status} in the {programme}" for programme, status in sorted(by_programme.items()))
+        user_message += (
+            f"\n\nNote: {code} is in both PhD programmes with a different status: {parts}. If the "
+            "student named one of these programmes (in this question or earlier), answer for that "
+            "programme only. Otherwise give its status in each programme."
+        )
+    # Same for the PhD in Accounting.
     if is_fee_question and re.search(r"\b(?:phd|ph\.d|doctorate|doctoral)\b", search_query, re.I):
         user_message += (
-            "\n\nNote: the available documents contain no fee information for the PhD in Business "
-            "Administration. The fee figures in the documents (e.g. 92.700 BD per credit hour, 144.200 BD "
-            "per credit hour) are for Bachelor's and Master's programmes, not the PhD. Say that the "
-            "PhD's fees are not in the available documents and suggest contacting ASU; do not give "
-            "another programme's figures as its fees. (The PhD itself is 54 credit hours over 3 years.)"
+            "\n\nNote: the available documents contain no fee information for ASU's PhD programmes "
+            "(the PhD in Business Administration and the PhD in Accounting). The fee figures in the "
+            "documents (e.g. 92.700 BD per credit hour, 144.200 BD per credit hour) are for Bachelor's "
+            "and Master's programmes, not a PhD. Say that the PhD's fees are not in the available "
+            "documents and suggest contacting ASU; do not give another programme's figures as its "
+            "fees. (Each PhD is 54 credit hours over 3 years.)"
         )
     # ASU_6_PRO Project in the Mechanical and Electrical Bridging programmes:
     # both descriptors say the module "will spread over the first and second

@@ -1,0 +1,18 @@
+PhD in Accounting - Study Plan, year-by-year schedule (taught in Arabic; 3 years, 54 credit hours).
+Each line is one row of the schedule: year, semester, course code, course title, ASU credit hours, prerequisite where the schedule prints one, and NQF credit / level.
+An "elective slot" row is not a course: the schedule prints "Elective Course" with no code, meaning the student chooses one course from the 10-course Elective Program Courses list (see the categorized tables). Three elective slots in total = the 9 elective credit hours.
+
+Year 1, Semester 1: PBA701 Research Methods and Applied Statistics Seminar - 3 credit hours (NQF credit 12, NQF level 10)
+Year 1, Semester 1: PAC711 Advanced Auditing - 3 credit hours (NQF credit 12, NQF level 10)
+Year 1, Semester 1: PAC712 Seminar in Advanced Financial Accounting - 3 credit hours (NQF credit 12, NQF level 10)
+Year 1, Semester 2: PAC713 Managerial Accounting - 3 credit hours (NQF credit 12, NQF level 10)
+Year 1, Semester 2: PAC714 Seminar in Accounting Theory - 3 credit hours (NQF credit 12, NQF level 10)
+Year 1, Semester 2: PAC715 Seminar in Accounting Information Systems - 3 credit hours (NQF credit 12, NQF level 10)
+Year 2, Semester 1: PAC702 Preparatory course for Doctoral Dissertation - 3 credit hours (NQF credit 12, NQF level 10)
+Year 2, Semester 1: PAC721 Special Topics in Islamic Accounting - 3 credit hours (NQF credit 12, NQF level 10)
+Year 2, Semester 1: elective slot - 3 credit hours, any one course from the Elective Program Courses list (NQF credit 12, NQF level 10)
+Year 2, Semester 2: PAC703 In-depth Studies on Advanced Accounting Issues - 3 credit hours, prerequisite PAC702 (NQF credit 12, NQF level 10)
+Year 2, Semester 2: elective slot - 3 credit hours, any one course from the Elective Program Courses list (NQF credit 12, NQF level 10)
+Year 2, Semester 2: elective slot - 3 credit hours, any one course from the Elective Program Courses list (NQF credit 12, NQF level 10)
+Year 3 (the schedule's heading reads "Third Year - Second Semester"; it is the first of the two dissertation rows): PAC799 Doctoral Dissertation - 18 credit hours, prerequisite 27 credits / PBA701 / PAC702 / PAC703 (NQF credit 36, NQF level 10)
+Year 3, Semester 2: PAC799 Doctoral Dissertation, continued - no further ASU credit hours printed (NQF credit 36, NQF level 10)

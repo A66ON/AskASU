@@ -49,7 +49,8 @@ def deterministic():
 
     print("Descriptions and elective-slot handling")
     described = {c.replace(" ", "") for c in r.described_codes() if c.startswith(("PBA", "PAC"))}
-    check(described == COMPULSORY | ELECTIVES | {"PBA799"}, f"all 19 courses described (missing "
+    # subset, not equality: the PhD in Accounting's PAC codes are described too
+    check((COMPULSORY | ELECTIVES | {"PBA799"}) <= described, f"all 19 courses described (missing "
           f"{sorted((COMPULSORY | ELECTIVES | {'PBA799'}) - described)})")
     check(not [v for v in r.build_code_glossary().values() if "elective course" in v.lower()],
           "no glossary entry titled 'Elective Course'")

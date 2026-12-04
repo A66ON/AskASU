@@ -65,6 +65,11 @@ TEXT_LAYER_PAGES = {
     "Mechanical-Engineering-Bridging01.pdf": {1},  # Mechanical Engineering (Bridging) brochure
     "Architectural-Engineering-Bridging01.pdf": {1},  # Architectural Engineering (Bridging) brochure
     "Electrical-Electronic-Engineering-Bridging01.pdf": {1},  # Electrical (Bridging) brochure
+    # PhD in Accounting brochure: whole-page OCR lost every white-on-blue
+    # element (headings, coordinator / head-of-department names and emails);
+    # the text layer keeps them but has "(cid:N)" tokens where the programme
+    # values go - those are restored in SOURCE_TEXT_CORRECTIONS from the page
+    "PhD-in-Accounting-Brochure.pdf": {1},
 }
 # Of the TEXT_LAYER_PAGES, those where "(cid:N)" tokens also sit at the start
 # of a REAL line ("(cid:3)(cid:41)... Language of Study Mode of Study Dr.
@@ -141,6 +146,43 @@ SOURCE_TEXT_CORRECTIONS = {
         ("Dr. Ziad Putigat", "Dr. Ziad Zurigat", "OCR misread the name (the email says Ziad.Zurigat)"),
         ("mn in Business Arabic Full Time", "PhD in Business Administration Arabic Full Time",
          "OCR split the 'PhD in Business Administration' box across two lines"),
+        # page 2 (text layer): same interleaved 3-column Career Paths list -
+        # answers had "Administrative Affairs Expert & PR & Management" and
+        # "Management Researcher", which the page doesn't say
+        ("1. Chief Executive Officer 4. Expert in Private Sector 6. Assistant University Professor\nManagement\n"
+         "2. Entrepreneur 7. Business Management Analyst\n5. Strategic Consultant in HRM,\n"
+         "3. Expert in Public Sector 8. Administrative Affairs Expert &\nPR & Management\nManagement Researcher\n",
+         "1. Chief Executive Officer\n2. Entrepreneur\n3. Expert in Public Sector Management\n"
+         "4. Expert in Private Sector Management\n5. Strategic Consultant in HRM, PR & Management\n"
+         "6. Assistant University Professor\n7. Business Management Analyst\n"
+         "8. Administrative Affairs Expert & Researcher\n",
+         "3-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
+    ],
+    # PhD in Accounting brochure page 1 (text layer, "(cid:N)" lines dropped):
+    # the programme values were in the unreadable font - restored as the
+    # rendered page shows them
+    "PhD-in-Accounting-Brochure.pdf": [
+        ("Final Qualification Language of Study Mode of Study Dr. Anwar Gasaymeh",
+         "Final Qualification: PhD in Accounting | Language of Study: Arabic | Mode of Study: Full Time\n"
+         "Head of Department: Dr. Anwar Gasaymeh",
+         "programme values were '(cid:N)' tokens; restored from the rendered page"),
+        ("Number of Courses\nStudy Period Total Credit Hours",
+         "Study Period: 3 Years | Total Credit Hours: 54 Credit Hours | "
+         "Number of Courses: 12 Courses + Dissertation (18 Credit Hours)",
+         "programme structure values were '(cid:N)' tokens; restored from the rendered page"),
+        ("Dr. Nadia Al-Shareeda", "Programme Coordinator: Dr. Nadia Al-Shareeda",
+         "the white-on-blue label isn't in the text layer"),
+        # page 2: the Career Paths list is 3 columns with wrapped items; the
+        # text layer interleaves the columns' lines ("2. Tax Accounts Manager
+        # Consultant", "Administrative & Financial 8. Financial Expert") and
+        # one of 2 answers listed "Financial Expert" three times
+        ("1. Expert in Managerial & 4. Financial Analyst 7. Assistant University Professor\nFinancial Accounting\n"
+         "5. Administrative & Financial 8. Financial Expert\n2. Tax Accounts Manager Consultant\n"
+         "3. Audit Manager 6. Risk & Investment Expert\n",
+         "1. Expert in Managerial & Financial Accounting\n2. Tax Accounts Manager\n3. Audit Manager\n"
+         "4. Financial Analyst\n5. Administrative & Financial Consultant\n6. Risk & Investment Expert\n"
+         "7. Assistant University Professor\n8. Financial Expert\n",
+         "3-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
     ],
     "BEng-Hons-Architactural-Engineering-Brochure.pdf": [
         ("1. Architectural Engineer", "Career Paths\n1. Architectural Engineer",
@@ -306,6 +348,10 @@ TRANSCRIBED_PAGES = {
     "PHD-in-Business-Administration-Study-Plan.pdf": {
         1: "data/transcriptions/PHD-in-Business-Administration-Study-Plan-p1.txt",
         2: "data/transcriptions/PHD-in-Business-Administration-Study-Plan-p2.txt"},
+    # PhD in Accounting: same two-table layout (10-course elective pool)
+    "PhD-in-Accounting-Study-Plan.pdf": {
+        1: "data/transcriptions/PhD-in-Accounting-Study-Plan-p1.txt",
+        2: "data/transcriptions/PhD-in-Accounting-Study-Plan-p2.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

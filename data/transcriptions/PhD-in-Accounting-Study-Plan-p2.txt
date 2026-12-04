@@ -1,0 +1,30 @@
+PhD in Accounting - Study Plan, categorized course tables (the authoritative course list).
+Each line is one row: category, course code, course title, ASU credit hours, prerequisite as this table prints it, NQF credit / level.
+
+Compulsory Program Courses (27 credit hours - all 9 are required in the PhD in Accounting):
+Compulsory: PBA701 Research Methods and Applied Statistics Seminar - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PAC702 Preparatory course for Doctoral Dissertation - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PAC703 In-depth Studies on Advanced Accounting Issues - 3 credit hours, prerequisite PAC702 (NQF credit 12, NQF level 10)
+Compulsory: PAC711 Advanced Auditing - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PAC712 Seminar in Advanced Financial Accounting - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PAC713 Managerial Accounting - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PAC714 Seminar in Accounting Theory - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PAC715 Seminar in Accounting Information Systems - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Compulsory: PAC721 Special Topics in Islamic Accounting - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+
+Elective Program Courses (9 credit hours - the student chooses 3 of these 10 courses, one for each elective slot in the schedule):
+Elective: PAC716 International Accounting and Financial Reporting Standards (IFRS) - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC717 Advanced Cost Accounting - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC718 Advanced Financial Control - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC719 International Auditing Standards - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC722 Financial Management and Advanced Financial Analysis - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC723 Econometrics - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC724 Specialized Topics in Banking - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PAC725 Tax Accounting and Zakat - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA733 Insurance and Risk Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+Elective: PBA751 Strategic Management and Planning - 3 credit hours, no prerequisite (NQF credit 12, NQF level 10)
+
+Dissertation:
+Dissertation: PAC799 Doctoral Dissertation - 18 credit hours, prerequisite 27 credits / PBA701 / PAC702 / PAC703 (NQF credit 72, NQF level 10)
+
+Total: 27 compulsory + 9 elective + 18 dissertation = 54 credit hours.

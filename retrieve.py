@@ -694,6 +694,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # "-1-5-8" down to "...-Bridging-1"
     "Civil-Engineering-Bridging": "BEng Hons Civil Engineering Bridging",
     "PHD-in-Business-Administration": "PhD in Business Administration",
+    "PhD-in-Accounting": "PhD in Accounting",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1142,31 +1143,57 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"Entry Requirements|IELTS"),
         "Electrical-Electronic-Engineering-Bridging01",
     ),
-    # PhD in Business Administration: the plan (both pages - the schedule
-    # and the categorized tables with the elective pool), the brochure's
-    # Career Paths / Entry Requirements page
-    (
-        re.compile(r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)"
-                   r"(?=.*\b(?:years?|courses?|semesters?|study\s+plan|compulsory|credit|dissertation|modules?)\b)", re.I),
-        re.compile(r"PhD in Business Administration - Study Plan"),
-        "PHD-in-Business-Administration-Study-Plan",
-    ),
-    # its elective pool sits in chunks WITHOUT the plan's header line (the
-    # categorized table is split): asked "Which elective courses can I
-    # choose?", the model said the list wasn't in the material (2 of 2)
-    (
-        re.compile(r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)(?=.*\b(?:electives?|optional|choose|choice)\b)", re.I),
-        re.compile(r"^Elective: |Elective Program Courses", re.M),
-        "PHD-in-Business-Administration-Study-Plan",
-    ),
-    (
-        re.compile(r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)"
-                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|"
-                   r"requirements?|eligib\w*|apply)\b)", re.I),
-        re.compile(r"Career Paths|Entry Requirements"),
-        "PHD-in-Business-Administration-Brochure",
-    ),
 ]
+
+# The two PhD programmes (see _phd_programmes_named): for each, its plan
+# (both pages - the schedule and the categorized tables), its elective pool
+# (those chunks lack the plan's header line - the categorized table is
+# split: asked "Which elective courses can I choose?" about the Business
+# Administration PhD, the model said the list wasn't in the material, 2 of
+# 2), and its brochure's Career Paths / Entry Requirements page.
+_PHD = r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)"
+# Business Administration PhD unless the question names accounting without
+# business administration; Accounting PhD unless it names business
+# administration - a PhD question naming neither gets both
+_PHD_SUBJECT = {
+    "PHD-in-Business-Administration": r"(?!(?=.*\baccounting\b)(?!.*\bbusiness\s+administration\b))",
+    "PhD-in-Accounting": r"(?!.*\bbusiness\s+administration\b)",
+}
+_PHD_PLAN_HEADER = {"PHD-in-Business-Administration": "PhD in Business Administration - Study Plan",
+                    "PhD-in-Accounting": "PhD in Accounting - Study Plan"}
+for _prefix, _subject in _PHD_SUBJECT.items():
+    _KEYWORD_GUARANTEED_PHRASES += [
+        (re.compile(r"^" + _PHD + _subject +
+                    r"(?=.*\b(?:years?|courses?|semesters?|study\s+plan|compulsory|credit|dissertation|modules?)\b)", re.I),
+         re.compile(re.escape(_PHD_PLAN_HEADER[_prefix])), _prefix + "-Study-Plan"),
+        (re.compile(r"^" + _PHD + _subject + r"(?=.*\b(?:electives?|optional|choose|choice)\b)", re.I),
+         re.compile(r"^Elective: |Elective Program Courses", re.M), _prefix + "-Study-Plan"),
+        (re.compile(r"^" + _PHD + _subject +
+                    r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|"
+                    r"requirements?|eligib\w*|apply)\b)", re.I),
+         re.compile(r"Career Paths|Entry Requirements"), _prefix + "-Brochure"),
+    ]
+
+
+def phd_course_status():
+    """{code: {programme name: "compulsory" / "elective" / "the dissertation"}}
+    from the two PhD plans' categorized tables ("Compulsory: PAC713 ...")."""
+    status = {}
+    names = {"PHD-in-Business-Administration": "PhD in Business Administration", "PhD-in-Accounting": "PhD in Accounting"}
+    for doc in _document_texts():
+        for prefix, name in names.items():
+            if doc["source"].startswith(prefix + "-Study-Plan"):
+                for kind, code in re.findall(r"(?m)^(Compulsory|Elective|Dissertation): ([A-Z]{3}\d{3})", doc["text"]):
+                    status.setdefault(code, {})[name] = {"Dissertation": "the dissertation"}.get(kind, kind.lower())
+    return status
+
+
+def phd_status_differences(question):
+    """[(code, {programme: status})] for PhD course codes in the question whose
+    compulsory / elective status differs between the two PhD programmes."""
+    codes = {f"{m.group(1)}{m.group(2)}" for m in CODE_PATTERN.finditer(question.upper())}
+    status = phd_course_status()
+    return [(c, status[c]) for c in sorted(codes) if c in status and len(set(status[c].values())) > 1]
 
 
 def keyword_guaranteed_matches(question, chunks=None):
@@ -1791,7 +1818,11 @@ _ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechan
                                 "BEng-Hons-Electrical-and-Electronic-Engineering",
                                 "Civil-Engineering-Bridging", "Mechanical-Engineering-Bridging",
                                 "Architectural-Engineering-Bridging", "Electrical-Electronic-Engineering-Bridging")
-_ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
+_ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance", "PhD-in-Accounting")
+# the two PhD programmes - they share course codes (PBA701, PBA733, PBA751,
+# PAC713) with DIFFERENT compulsory/elective status, so naming one must push
+# the other's chunks back
+_PHD_FAMILY_PREFIXES = ("PHD-in-Business-Administration", "PhD-in-Accounting")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
 #  promote). Checked in order, first match wins - so the LLB entry, whose
@@ -1850,10 +1881,6 @@ _PROGRAM_FAMILIES = [
     (("human resources track", "human resource track", "hr track", "track in human resources",
       "human resources management track"),
      "Human-Resources-Track", _BUSINESS_FAMILY_PREFIXES, True),
-    # the PhD: specific (promote) - "PhD in Business Administration" also
-    # says "business administration", the generic Bachelor entry below
-    (("phd", "ph.d", "doctorate", "doctoral", "doctor of philosophy"),
-     "PHD-in-Business-Administration", _BUSINESS_FAMILY_PREFIXES, True),
     (("business administration",),
      "Bachelor-of-Business-Administration", _BUSINESS_FAMILY_PREFIXES, False),
     # same shape again: Accounting and Finance is the specific match, plain
@@ -1895,6 +1922,11 @@ def _detect_program_prefix(text):
     # BEng (Hons) Civil Engineering (Bridging) needs "bridging" AND "civil",
     # which keyword lists can't express - and "bridging" alone is CS
     # Bridging, "civil engineering" alone the main Civil programme
+    # PhD: which of the two (or both, if the question names neither subject)
+    if re.search(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", lowered):
+        phds = tuple(p for p, subject in _PHD_SUBJECT.items() if re.search(r"^" + subject, lowered))
+        if phds:
+            return phds, _PHD_FAMILY_PREFIXES, True
     bridging = tuple(prefix for prefix, trigger in (("Civil-Engineering-Bridging", CB_TRIGGER),
                                                     ("Mechanical-Engineering-Bridging", MB_TRIGGER),
                                                     ("Architectural-Engineering-Bridging", AB_TRIGGER),
@@ -2032,6 +2064,17 @@ def retrieve(question, top_k=5):
     # "Mathematics 1 in BEng (Hons) Mechanical Engineering" also matches the
     # CS programmes' CSC 101 "Mathematics 1", whose chunks filled the context.
     exact = asu_code_matches(question) + exact_code_matches(question)
+    # A code shared by two programmes of one family can differ between them:
+    # PAC713 is compulsory in the PhD in Accounting but an elective in the PhD
+    # in Business Administration. Asked "Is PAC713 compulsory in the PhD in
+    # Accounting?", the code matches led with the Business Administration
+    # plan's "Elective: PAC713" and left out the Accounting plan's
+    # "Compulsory: PAC713". When the question names a programme, its own
+    # code matches go first and its family siblings' last (same rule as the
+    # semantic results).
+    detected = _detect_program_prefix(question)
+    if detected and detected[2]:
+        exact = _rerank_by_program(exact, detected)
     keyword_guaranteed = keyword_guaranteed_matches(question)
     semantic = semantic_matches(question, top_k=top_k)
 
