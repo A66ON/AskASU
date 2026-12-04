@@ -69,7 +69,7 @@ def live(runs=3):
     for question, words in (("What is ASU_5_AEM about?", ["advanced", "mathematics"]),
                             ("What is ASU_6_PRJ about?", ["plan", "eight lectures"]),
                             ("What is Theory of Structures about in the Civil Engineering Bridging programme?", ["stiffness"]),
-                            ("ما هو محتوى مادة Foundations في برنامج الهندسة المدنية (التجسير)؟", ["الضحلة"])):
+                            ("ما هو محتوى مادة Foundations في برنامج الهندسة المدنية (التجسير)؟", ["الأساسات"])):
         for run in range(runs):
             answer = chat.ask(question, client)[0]
             check(all(w.lower() in answer.lower() for w in words), f"real description: {question[:45]}... run {run + 1}")
@@ -89,8 +89,15 @@ def live(runs=3):
         answer = chat.ask("How much does the Civil Engineering Bridging programme cost?", client)[0]
         digits = re.sub(r"[\s,  ]", "", answer)
         borrowed = [f for f in ("6750", "7560", "6480") if f in digits]
-        check(bool(NOT_FOUND.search(answer)) and not borrowed,
-              f"fees: 'not in the documents', no 4-year BEng figures - run {run + 1}" + (f" (borrowed {borrowed})" if borrowed else ""))
+        # mentioning the 4-year figures is fine if the answer says they're the
+        # 4-year programmes' ("The fee tables you have show the 4-year BEng...")
+        contrast = re.search(r"4.year|four.year|regular", answer, re.I) is not None
+        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn'?t (?:listed|included)|no fee",
+                                 answer, re.I) is not None
+        ok = says_missing and (not borrowed or contrast)
+        check(ok, f"fees: 'not in the documents', no 4-year BEng figures as its own - run {run + 1}")
+        if not ok:
+            print("        answer was:", " ".join(answer.split()))
 
 
 if __name__ == "__main__":

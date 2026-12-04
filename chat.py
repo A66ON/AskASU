@@ -303,7 +303,8 @@ degree holders entering Year 3): if the student mentions bridging (and not civil
 engineering), use the topic "Bachelor of Computer Science Bridging Programme". If the \
 student mentions bridging together with civil engineering, the programme is the \
 "BEng (Hons) Civil Engineering (Bridging)" - a different, 2-year programme for diploma \
-holders; use that name. Otherwise "Bachelor of Computer \
+holders; use that name. Likewise bridging together with mechanical engineering is the \
+"BEng (Hons) Mechanical Engineering (Bridging)". Otherwise "Bachelor of Computer \
 Science" means the general programme.
 
 Likewise the Bachelor of Business Administration has a Business Analytics track and a \
@@ -705,7 +706,8 @@ def ask(question, client, history=None, current_topic=""):
     # - 23 modules + 3 HEC courses - so it gets no note)
     for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering",
                                                 r"^(?![\s\S]*\bbridging\b)[\s\S]*\bcivil\s+engineering\b", 49),
-                                               ("BEng (Hons) Mechanical Engineering", r"\bmechanical\s+engineering\b", 32),
+                                               ("BEng (Hons) Mechanical Engineering",
+                                                r"^(?![\s\S]*\bbridging\b)[\s\S]*\bmechanical\s+engineering\b", 32),
                                                ("BEng (Hons) Architectural Engineering", r"\barchitectural\s+engineering\b", 49),
                                                ("BEng (Hons) Electrical and Electronic Engineering",
                                                 r"(?<!introduction to )\belectrical\s+(?:(?:and|&)\s+electronic\s+)?engineering\b", 32)):
@@ -723,16 +725,34 @@ def ask(question, client, history=None, current_topic=""):
     # (ASU publishes one - "Fees structure for bridging Engineering programs"
     # - but it hasn't been added; left for the dedicated fees pass). Without
     # this note the model quoted the Handbook's 6,750 BHD for the 4-year BEng
-    # Civil Engineering as the Bridging fee (3 of 3).
-    if (re.search(r"\bbridging\b[\s\S]*\bcivil\b|\bcivil\b[\s\S]*\bbridging\b", search_query, re.I)
-            and re.search(r"\b(?:fees?|costs?|tuition|price|pay|scholarships?|how\s+much|expensive)\b", search_query, re.I)):
+    # Civil Engineering as the Bridging fee (3 of 3). Same gap for the BEng
+    # (Hons) Mechanical Engineering (Bridging).
+    is_fee_question = re.search(r"\b(?:fees?|costs?|tuition|price|pay|scholarships?|how\s+much|expensive)\b",
+                                search_query, re.I)
+    for subject in ("Civil", "Mechanical"):
+        if is_fee_question and re.search(rf"\bbridging\b[\s\S]*\b{subject}\b|\b{subject}\b[\s\S]*\bbridging\b",
+                                         search_query, re.I):
+            user_message += (
+                f"\n\nNote: the available documents contain no fee table for the BEng (Hons) {subject} "
+                "Engineering (Bridging) programme. The BEng fee figures in the documents (the fee "
+                "table's 7,560 / 6,480 BD and the Handbook's 6,750 BHD) are for the 4-year BEng "
+                "programmes, not the Bridging programme. Say that the Bridging programme's fees are not "
+                "in the available documents and suggest contacting ASU; do not give another "
+                "programme's figures as its fees."
+            )
+    # BEng (Hons) Mechanical Engineering (Bridging)'s ASU_6_PRO Project: its
+    # descriptor says the module "will spread over the first and second
+    # semesters of Year 4" - the 4-year programme's wording. In the Bridging
+    # plan it is a single 40-credit row in Year 2, First Semester (Level 6).
+    if (re.search(r"\bASU[ _]?6[ _]+PRO\b", search_query, re.I)
+            or (re.search(r"\bbridging\b[\s\S]*\bmechanical\b|\bmechanical\b[\s\S]*\bbridging\b", search_query, re.I)
+                and re.search(r"\bproject\b", search_query, re.I))):
         user_message += (
-            "\n\nNote: the available documents contain no fee table for the BEng (Hons) Civil "
-            "Engineering (Bridging) programme. The BEng fee figures in the documents (the fee "
-            "table's 7,560 / 6,480 BD and the Handbook's 6,750 BHD) are for the 4-year BEng "
-            "programmes, not the Bridging programme. Say that the Bridging programme's fees are not "
-            "in the available documents and suggest contacting ASU; do not give another "
-            "programme's figures as its fees."
+            "\n\nNote: in the BEng (Hons) Mechanical Engineering (Bridging) study plan, ASU_6_PRO "
+            "Project is listed in Year 2, First Semester (Level 6, 40 credits). Its module descriptor "
+            "says it spreads over the first and second semesters of \"Year 4\" - that wording comes "
+            "from the 4-year programme. If you mention when it is taken, give the study plan's Year 2, "
+            "First Semester, and note that the descriptor's wording differs."
         )
     # Asked "What are the entry requirements for Business Management?", the
     # model gave only the Foundation / Year 1 route in 5 of 9 runs and called

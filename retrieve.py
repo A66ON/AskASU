@@ -693,6 +693,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # Civil-Engineering-Bridging01 / -3-4 / -1-5-8: the generic rule would cut
     # "-1-5-8" down to "...-Bridging-1"
     "Civil-Engineering-Bridging": "BEng Hons Civil Engineering Bridging",
+    "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
 }
 
 
@@ -1021,13 +1022,13 @@ _KEYWORD_GUARANTEED_PHRASES = [
     ),
     # and BEng (Hons) Mechanical Engineering, same shape
     (
-        re.compile(r"(?=.*\bmechanical\s+engineering\b)"
+        re.compile(r"^(?!.*\bbridging\b)(?=.*\bmechanical\s+engineering\b)"
                    r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|foundation|summer|cats|internship)\b)", re.I),
         re.compile(r"\bASU_[S456]_[A-Z]{3}\b"),
         "BEng-Hons-Mechanical-Engineering-Study-Plan",
     ),
     (
-        re.compile(r"(?=.*\bmechanical\s+engineering\b)"
+        re.compile(r"^(?!.*\bbridging\b)(?=.*\bmechanical\s+engineering\b)"
                    r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
         re.compile(r"Career Paths"),
         "BEng-Hons-Mechanical-Engineering",
@@ -1080,6 +1081,25 @@ _KEYWORD_GUARANTEED_PHRASES = [
                    r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|ielts|qualifications?|diploma)\b)", re.I),
         re.compile(r"Entry Requirements|IELTS"),
         "Civil-Engineering-Bridging01",
+    ),
+    # BEng (Hons) Mechanical Engineering (Bridging): the same three guarantees
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\bmechanical\b)"
+                   r"(?=.*\b(?:levels?|years?|modules?|courses?|semesters?|study\s+plan|summer|credits?|internship|hec)\b)", re.I),
+        re.compile(r"\bASU_[S456]_[A-Z0-9]{3}\b"),
+        "Mechanical-Engineering-Bridging-3",
+    ),
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\bmechanical\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|employ|professions?|roles?|graduates?)\b)", re.I),
+        re.compile(r"Career Paths"),
+        "Mechanical-Engineering-Bridging01",
+    ),
+    (
+        re.compile(r"(?=.*\bbridging\b)(?=.*\bmechanical\b)"
+                   r"(?=.*\b(?:entry|admission|admit|requirements?|eligib\w*|apply|ielts|qualifications?|diploma)\b)", re.I),
+        re.compile(r"Entry Requirements|IELTS"),
+        "Mechanical-Engineering-Bridging01",
     ),
 ]
 
@@ -1326,13 +1346,15 @@ def asu_codes_named_by_title(question):
                              (AE_TRIGGER, architectural_engineering_modules()),
                              (EE_TRIGGER, {**described_asu_modules(), **electrical_engineering_modules()}),
                              (CB_TRIGGER, {**_descriptor_headings(CB_PREFIX), **civil_bridging_modules(),
-                                           **civil_bridging_hec_courses()})):
+                                           **civil_bridging_hec_courses(CB_PREFIX)}),
+                             (MB_TRIGGER, {**_descriptor_headings(MB_PREFIX), **mechanical_bridging_modules(),
+                                           **civil_bridging_hec_courses(MB_PREFIX)})):
         if re.search(trigger, question, re.I):
             # Civil Bridging: one-word titles too ("Foundations", "Hydraulics")
             # - asked in Arabic about "Foundations", the description wasn't
             # retrieved and one of 3 answers invented one. Its titles are all
             # described, so a broader match can't trigger a wrong note.
-            min_words = 1 if trigger == CB_TRIGGER else 2
+            min_words = 1 if trigger in (CB_TRIGGER, MB_TRIGGER) else 2
             for code, title in modules.items():
                 key = _title_key(title.split(" Or ")[0])
                 if len(key.split()) >= min_words and f" {key} " in q:
@@ -1364,7 +1386,10 @@ CB_PREFIX = "Civil-Engineering-Bridging"
 # BEng (Hons) Civil Engineering (Bridging): "bridging" AND "civil" anywhere -
 # "bridging" alone is the CS Bridging programme
 CB_TRIGGER = r"\bbridging\b[\s\S]*\bcivil\b|\bcivil\b[\s\S]*\bbridging\b"
-ME_TRIGGER = r"\bmechanical\s+engineering\b"
+# main Mechanical Engineering - NOT the Mechanical Engineering (Bridging) programme
+ME_TRIGGER = r"^(?![\s\S]*\bbridging\b)[\s\S]*\bmechanical\s+engineering\b"
+MB_PREFIX = "Mechanical-Engineering-Bridging"
+MB_TRIGGER = r"\bbridging\b[\s\S]*\bmechanical\b|\bmechanical\b[\s\S]*\bbridging\b"
 AE_TRIGGER = r"\barchitectural\s+engineering\b"
 # "Electrical and Electronic Engineering", "Electrical & Electronic ...",
 # "Electrical Engineering" - but NOT "Introduction to Electrical and
@@ -1390,7 +1415,8 @@ _MODULE_CODE_ALIASES = {
 
 
 # Study-plan file of each programme whose plan isn't named "...-Study-Plan"
-_PLAN_SOURCES = {"Civil-Engineering-Bridging": "Civil-Engineering-Bridging-3-4"}
+_PLAN_SOURCES = {"Civil-Engineering-Bridging": "Civil-Engineering-Bridging-3-4",
+                 "Mechanical-Engineering-Bridging": "Mechanical-Engineering-Bridging-3"}
 
 
 def _is_plan_source(source, prefix):
@@ -1441,7 +1467,11 @@ def civil_bridging_modules():
     return _transcribed_plan_modules(CB_PREFIX)
 
 
-def civil_bridging_hec_courses():
+def mechanical_bridging_modules():
+    return _transcribed_plan_modules(MB_PREFIX)
+
+
+def civil_bridging_hec_courses(prefix=None):
     """{code: title} of the Civil Bridging plan's HEC compulsory rows
     ("HEC compulsory: ASU_S_BCH Bahrain Civilization and History - 0
     credits") - not "Year N" rows, so not in civil_bridging_modules().
@@ -1449,7 +1479,7 @@ def civil_bridging_hec_courses():
     Bridging programme?", the model answered with the CS programmes' "HBH
     105" (3 of 3) until the title mapped to ASU_S_BCH."""
     for doc in _document_texts():
-        if _is_plan_source(doc["source"], CB_PREFIX):
+        if _is_plan_source(doc["source"], prefix or CB_PREFIX):
             found = {m.group(1): m.group(2).strip()
                      for m in re.finditer(r"(?m)^HEC compulsory: (ASU_S_[A-Z]{3}) (.+?)(?: or ASU_S_[A-Z]{3} .+?)? - 0 credits",
                                           doc["text"])}
@@ -1464,7 +1494,7 @@ def programmes_of_asu_codes(question):
     codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
     if not codes:
         return set()
-    plans = {prefix: _plan_codes(prefix) for prefix in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX, CB_PREFIX)}
+    plans = {prefix: _plan_codes(prefix) for prefix in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX, CB_PREFIX, MB_PREFIX)}
     plans[BM_PREFIX] = set(asu_modules_by_programme().get(BM_PREFIX, {}))
     plans["LLB-Hons-Law"] = set(asu_modules_by_programme().get("LLB-Hons-Law", {}))
     return {prefix for prefix, plan in plans.items() if codes & plan}
@@ -1578,7 +1608,10 @@ def outdated_modules_asked(question, programme_text=""):
     ASU_6_PRO is inside "Group Design Graduation Project")."""
     text = f"{question} {programme_text}"
     asked_codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
-    current_anywhere = set().union(*(_plan_codes(p) for p in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX)))
+    # incl. the Bridging plans: Mechanical Bridging still uses ASU_5_END,
+    # ASU_5_INT and ASU_6_PRO - "old" for the 4-year Mechanical plan only
+    current_anywhere = set().union(*(_plan_codes(p) for p in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX,
+                                                              CB_PREFIX, MB_PREFIX)))
     current_anywhere |= {_MODULE_CODE_ALIASES.get(c) for c in current_anywhere}
     found = []
     for programme, trigger, prefix in _PARTIAL_DESCRIPTOR_PROGRAMMES:
@@ -1666,7 +1699,7 @@ _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-An
 _ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechanical-Engineering",
                                 "BEng-Hons-Architactural-Engineering",
                                 "BEng-Hons-Electrical-and-Electronic-Engineering",
-                                "Civil-Engineering-Bridging")
+                                "Civil-Engineering-Bridging", "Mechanical-Engineering-Bridging")
 _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance")
 
 # (keywords, source prefix of the named program, prefixes of its whole family,
@@ -1767,8 +1800,11 @@ def _detect_program_prefix(text):
     # BEng (Hons) Civil Engineering (Bridging) needs "bridging" AND "civil",
     # which keyword lists can't express - and "bridging" alone is CS
     # Bridging, "civil engineering" alone the main Civil programme
-    if re.search(CB_TRIGGER, lowered):
-        return ("Civil-Engineering-Bridging",), _ENGINEERING_FAMILY_PREFIXES, True
+    bridging = tuple(prefix for prefix, trigger in (("Civil-Engineering-Bridging", CB_TRIGGER),
+                                                    ("Mechanical-Engineering-Bridging", MB_TRIGGER))
+                     if re.search(trigger, lowered))
+    if bridging:
+        return bridging, _ENGINEERING_FAMILY_PREFIXES, True
     matched = [(prefix, family, promote) for keywords, prefix, family, promote in _PROGRAM_FAMILIES
                if any(kw in lowered for kw in keywords)]
     if not matched:
@@ -1868,6 +1904,14 @@ def _demote_other_programmes(pool, question):
     # in Mechanical's old "Project" (ASU_6_PRO) description from a semantic
     # match (3 of 3). Shared codes (ASU_S_APM, ...) name no single programme.
     owners = programmes_of_asu_codes(question)
+    if len(owners) == 1 and not named:
+        # the code is the only programme signal - and a strong one: other
+        # programmes' chunks are dropped, not just demoted (with few strong
+        # semantic matches, demoted chunks still reached the 6-chunk context:
+        # Mechanical's "Project" descriptions on an ASU_6_PRJ question)
+        owner = _program_label(owners.pop())
+        return [c for c in pool if c["source"].startswith(_GENERAL_DOCUMENT_PREFIXES)
+                or _program_label(c["source"]) == owner]
     if len(owners) == 1:
         named |= {_program_label(owners.pop())}
     if not named:

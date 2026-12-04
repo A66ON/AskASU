@@ -44,8 +44,11 @@ def deterministic():
     check([c for _, c, _ in r.undescribed_modules("What is ASU_6_IGP about?")] == ["ASU_6_IGP"], "IGP -> not described")
     check(not r.undescribed_modules("What is ASU_4_DAP about?"), "DAP -> described")
     check(not r.undescribed_modules("What is ASU_5_EDE about?"), "EDE -> described (as ASU_5_END)")
-    check(("BEng (Hons) Mechanical Engineering", "ASU_6_PRO", "Project") in r.outdated_modules_asked("What is ASU_6_PRO?"),
-          "PRO -> old module")
+    # ASU_6_PRO is old for the 4-year plan but CURRENT in Mechanical Bridging,
+    # so a bare code isn't "old"; named with the 4-year programme it is
+    check(("BEng (Hons) Mechanical Engineering", "ASU_6_PRO", "Project") in
+          r.outdated_modules_asked("BEng (Hons) Mechanical Engineering - what is ASU_6_PRO?"),
+          "PRO -> old module (4-year programme named)")
     check(not r.outdated_modules_asked("What is the Group Design Graduation Project in BEng (Hons) Mechanical Engineering?"),
           "'Group Design Graduation Project' doesn't count as the old 'Project'")
     check(r.asu_codes_named_by_title("What is Advanced Engineering Mathematics and Modelling about in Mechanical Engineering?")
@@ -81,7 +84,7 @@ def live(runs=3):
             check(all(w in answer.lower() for w in words) and not NOT_DESCRIBED.search(answer),
                   f"real description: {question[:40]}... run {run + 1}")
     for run in range(runs):
-        answer = chat.ask("What is ASU_6_PRO about?", client)[0]
+        answer = chat.ask("What is ASU_4_IME about?", client)[0]  # old in every current plan
         check(re.search(r"not (?:part of|in|included in|listed in)[^.]*current[^.]*study plan", answer, re.I) is not None,
               f"old module flagged as not in the current plan - run {run + 1}")
     for run in range(runs):

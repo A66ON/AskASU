@@ -1,0 +1,21 @@
+BEng (Hons) Mechanical Engineering (Bridging) - Study Plan (Dual Award with London South Bank University).
+Each line below is one row of the official study plan, written out in full: year, semester, module code, module title, credits (as the table's "Credit" column prints them) and level. The table prints no credit totals. Year 1 of the Bridging programme is at Level 5 and Year 2 at Level 6.
+
+HEC Compulsory Courses (0 credits, Level S):
+HEC compulsory: ASU_S_HUR Human Rights - 0 credits, Level S
+HEC compulsory: ASU_S_ALA Arabic Language or ASU_S_ALN Arabic Language for Non-Arabic Speakers - 0 credits, Level S
+HEC compulsory: ASU_S_BCH Bahrain Civilization and History - 0 credits, Level S
+
+Programme Study Plan:
+Year 1, Semester 1: ASU_5_AMM Advanced Engineering Mathematics and Modelling - 20 credits, Level 5
+Year 1, Semester 1: ASU_5_FEA Solid Mechanics and Finite Element Analysis (FEA) - 20 credits, Level 5
+Year 1, Semester 1: ASU_5_MDM Machine Drives and Mechatronics - 20 credits, Level 5
+Year 1, Semester 2: ASU_5_DAC Dynamics and Control - 10 credits, Level 5
+Year 1, Semester 2: ASU_5_TSE Thermofluids and Sustainable Energy - 20 credits, Level 5
+Year 1, Semester 2: ASU_5_END Engineering Design - 20 credits, Level 5
+Year 1, Summer: ASU_5_INT Internship - 10 credits, Level 5
+Year 2, Semester 1: ASU_6_DSM Dynamics and System Modelling - 20 credits, Level 6
+Year 2, Semester 1: ASU_6_PRO Project - 40 credits, Level 6
+Year 2, Semester 2: ASU_6_IAE Innovation and Enterprise - 20 credits, Level 6
+Year 2, Semester 2: ASU_6_TTM Thermofluids and Turbo Machinery - 20 credits, Level 6
+Year 2, Semester 2: ASU_6_MMT Manufacturing Systems and Materials Technologies - 20 credits, Level 6

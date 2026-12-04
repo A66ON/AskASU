@@ -59,6 +59,7 @@ TEXT_LAYER_PAGES = {
     "BEng-Hons-Mechanical-Engineering-Brochure.pdf": {1},  # same template, same badge strip
     "BEng-Hons-Electrical-and-Electronic-Engineering-Brochure.pdf": {1},
     "Civil-Engineering-Bridging01.pdf": {1},  # Civil Engineering (Bridging) brochure
+    "Mechanical-Engineering-Bridging01.pdf": {1},  # Mechanical Engineering (Bridging) brochure
 }
 # Tested 300 vs 400: 400 fixed some Roman numerals but garbled semester headers
 # ("Year 2 —- Second Semester", which retrieve.py then can't parse), course
@@ -250,6 +251,8 @@ TRANSCRIBED_PAGES = {
     "Civil-Engineering-Bridging-3-4.pdf": {
         1: "data/transcriptions/Civil-Engineering-Bridging-3-4-p1.txt",
         2: "data/transcriptions/Civil-Engineering-Bridging-3-4-p2.txt"},
+    # BEng (Hons) Mechanical Engineering (Bridging): same layout, 1 page
+    "Mechanical-Engineering-Bridging-3.pdf": {1: "data/transcriptions/Mechanical-Engineering-Bridging-3.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
