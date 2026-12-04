@@ -182,9 +182,12 @@ def live(runs=3):
                 print("        answer was:", " ".join(answer.split()))
     for run in range(runs):
         answer = chat.ask("How much does the PhD in Public Law cost?", client)[0]
-        ok = re.search(r"not (?:list|includ|provid|stat|in the|availab)|isn['’]?t|do(?:es)? not (?:include|list|contain|provide)|no fee",
-                       answer, re.I) is not None and not re.search(r"\b(?:92\.7|160|6,?240|5,?760)\b", answer)
-        check(ok, f"fees: 'not in the documents', no LLB / Bachelor figures - run {run + 1}")
+        # full fee coverage (every figure, no other PhD's) is in check_fees.py;
+        # this keeps the language-switch regression (English question -> an
+        # Arabic answer, 3 of 4 before the fix)
+        ok = ("18630" in re.sub(r"[\s,  ]", "", answer) and not re.search(r"[؀-ۿ]", answer)
+              and not re.search(r"\b(?:92\.7|160|6,?240|5,?760)\b", answer))
+        check(ok, f"fees: in English, final cost 18,630 BHD, no LLB / Bachelor figures - run {run + 1}")
         if not ok:
             print("        answer was:", " ".join(answer.split()))
 

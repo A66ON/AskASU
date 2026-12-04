@@ -132,10 +132,10 @@ def live(runs=3):
         ask(question, lambda a: "450" in a.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")),
             f"entry requirements ({'Arabic' if question[0] > 'z' else 'English'}): TOEFL 450")
     ask("How much does the PhD in Private Law cost?",
-        lambda a: not re.search(r"[؀-ۿ]", a)
-        and re.search(r"not (?:list|includ|provid|stat|in the|availab)|isn['’]?t|do(?:es)? not (?:include|list|contain|provide)|no fee",
-                      a, re.I) is not None and not re.search(r"\b(?:92\.7|160|6,?240|5,?760)\b", a),
-        "fees: in English, 'not in the documents', no LLB / Bachelor figures")
+        # full fee coverage (every figure, no other PhD's) is in check_fees.py
+        lambda a: not re.search(r"[؀-ۿ]", a) and "18630" in re.sub(r"[\s,  ]", "", a)
+        and not re.search(r"\b(?:92\.7|160|6,?240|5,?760)\b", a),
+        "fees: in English, final cost 18,630 BHD, no LLB / Bachelor figures")
     ask("What is the course Advanced Studies in Execution Law in the PhD in Private Law?",
         lambda a: "PRL" in a.replace(" ", "").upper() and re.search(r"execution|enforcement", a, re.I) is not None,
         "course by description title -> PRL732")

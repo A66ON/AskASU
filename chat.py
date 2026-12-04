@@ -24,6 +24,7 @@ from retrieve import (
     business_management_plan_reference,
     dual_award_fee_rows,
     programme_fee_lines,
+    phd_fee_lines,
     phd_status_differences,
     BM_PREFIX,
     retrieve,
@@ -376,6 +377,8 @@ QUESTION: <the rewritten standalone question, in English>
 # and testing showed Arabic queries get near-meaningless vectors - every Arabic
 # question tried returned the same irrelevant chunk at ~0.43 similarity, while
 # the same questions in English found the right material at 0.55-0.77.
+_ALL_PHDS = ("PhD in Business Administration", "PhD in Accounting", "PhD in Public Law", "PhD in Private Law")
+
 ARABIC_CHARS = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
 
 
@@ -747,7 +750,9 @@ def ask(question, client, history=None, current_topic=""):
     # this note the model quoted the Handbook's 6,750 BHD for the 4-year BEng
     # Civil Engineering as the Bridging fee (3 of 3). Same gap for the BEng
     # (Hons) Mechanical Engineering (Bridging).
-    is_fee_question = re.search(r"\b(?:fees?|costs?|tuition|price|pay|scholarships?|how\s+much|expensive)\b",
+    # "cheaper": "Which is cheaper, the PhD in Accounting or the PhD in Public
+    # Law?" got no fee note, and the model worked out a total itself
+    is_fee_question = re.search(r"\b(?:fees?|costs?|tuition|price|pay|scholarships?|how\s+much|expensive|cheap(?:er|est)?)\b",
                                 search_query, re.I)
     for word, name in (("civil", "Civil Engineering"), ("mechanical", "Mechanical Engineering"),
                        ("architectural", "Architectural Engineering"),
@@ -762,11 +767,6 @@ def ask(question, client, history=None, current_topic=""):
                 "in the available documents and suggest contacting ASU; do not give another "
                 "programme's figures as its fees."
             )
-    # PhD in Business Administration: no fee figures in any document (ASU's
-    # fee screenshot isn't ingested - gap for the fees pass). Asked "How much
-    # does the PhD in Business Administration cost?", the model gave the
-    # Bachelor's 92.700 BD per credit hour (2 of 2) and once the Bachelor's
-    # 135 credit hours.
     # PhD course codes whose status differs by programme (PAC713: compulsory in
     # the PhD in Accounting, elective in the PhD in Business Administration;
     # PBA751 the other way round) - same idea as the "prerequisite differs
@@ -778,22 +778,35 @@ def ask(question, client, history=None, current_topic=""):
             "student named one of these programmes (in this question or earlier), answer for that "
             "programme only. Otherwise give its status in each programme."
         )
-    # Same for the PhD in Accounting and both law PhDs (none of their
-    # documents has a fee figure either).
-    if is_fee_question and re.search(r"\b(?:phd|ph\.d|doctorate|doctoral)\b", search_query, re.I):
+    # PhD fees: none of the 12 PhD PDFs has a fee figure; they come from the
+    # Fees tab of each PhD's web page (PhD-Programme-Fees-ASU-Website.txt).
+    # Two pairs with identical boilerplate and DIFFERENT tables (400 BHD /
+    # 20% vs 350 BHD / 10%), and the Law pair's credit-hour subtotal (18,900)
+    # equals the other pair's final cost (18,900) - so the named programme's
+    # own rows are repeated here, as for the LLB / BM. Before the fee source
+    # existed, the model gave the Bachelor's 92.700 BD per credit hour (2 of 2).
+    phd_fees = phd_fee_lines(search_query) if is_fee_question else {}
+    if phd_fees:
+        rows = "\n".join(f"- {line}" for lines in phd_fees.values() for line in lines)
+        others = sorted(set(_ALL_PHDS) - set(phd_fees))
         user_message += (
-            "\n\nNote: the available documents contain no fee information for ASU's PhD programmes "
-            "(the PhD in Business Administration, the PhD in Accounting, the PhD in Public Law and the "
-            "PhD in Private Law). "
-            "The fee figures in the "
-            "documents (e.g. 92.700 BD per credit hour, 144.200 BD per credit hour) are for Bachelor's "
-            "and Master's programmes, not a PhD. Say that the PhD's fees are not in the available "
-            "documents and suggest contacting ASU; do not give another programme's figures as its "
-            "fees. (Each PhD is 54 credit hours over 3 years.)"
-            # an English question about the PhD in Public Law got this answer
-            # in Arabic (3 of 4, then 6 of 6 with "reply in the language of the
-            # question") - the programme is taught in Arabic; naming the
-            # language fixed it
+            f"\n\nNote: these are the fee figures for the {' and the '.join(phd_fees)} (all amounts in BHD):\n"
+            f"{rows}\n"
+            + ("First answer what the student actually asked (for a comparison, say which programme costs "
+               "less, using the final costs below; programmes with the same final cost cost the same). "
+               if len(phd_fees) > 1 else
+               "Do not compare this programme's cost with other programmes. ")
+            + "Give these figures exactly as written, every item before and after: the credit hour "
+            "fees and the semester registration fees each with their full working as written (rate x "
+            "number of credit hours or semesters = amount), the total cost, the 130 BHD programme-launch "
+            "scholarship and the final cost. Do not recalculate or round them."
+            # without "full working", Private Law answers gave the rates but
+            # dropped the 17,010 / 1,750 amounts (2 of 2)
+            + (f" Do not use the figures of the {' or the '.join(others)} - the PhDs do not all have the same fees."
+               if others else "")
+            # an English question about the PhD in Public Law got its (then
+            # "no fees") answer in Arabic (3 of 4, then 6 of 6 with "reply in
+            # the language of the question") - naming the language fixed it
             + (" Answer in Arabic." if ARABIC_CHARS.search(question) else " Answer in English.")
         )
     # ASU_6_PRO Project in the Mechanical and Electrical Bridging programmes:

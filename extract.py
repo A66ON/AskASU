@@ -683,12 +683,41 @@ def ocr_page_by_cells(page):
     items.sort(key=lambda item: item[0])
     return "\n".join(text for _, text in items)
 
+# Sources with NO PDF at all: hand transcriptions of official material that
+# only exists elsewhere (one page each). The PhD fee tables appear only on
+# the Fees tab of each PhD's web page (screenshots) - none of the 12 PhD
+# PDFs has a fee figure. Transcribed with every figure written out; the
+# arithmetic was checked (400 x 54 = 21,600; 320 = 400 less 20%; 19,030 -
+# 130 = 18,900; 315 = 350 less 10%; 18,760 - 130 = 18,630).
+# {source name as cited: transcription file}
+STANDALONE_TRANSCRIPTIONS = {
+    "PhD-Programme-Fees-ASU-Website.txt": "data/transcriptions/PhD-Programme-Fees-ASU-Website.txt",
+}
+
+
+def extract_standalone(source):
+    with open(STANDALONE_TRANSCRIPTIONS[source], encoding="utf-8") as f:
+        text = f.read().strip()
+    output_path = os.path.join(OUTPUT_DIR, os.path.splitext(source)[0] + ".json")
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump({"source": source, "pages": [{"page": 1, "text": text}]}, f, ensure_ascii=False, indent=2)
+    print(f"  -> saved transcription {source} to {output_path}")
+
+
 def main():
-    # Optional filenames on the command line extract just those PDFs, e.g.
+    # Optional filenames on the command line extract just those PDFs (or
+    # standalone transcriptions), e.g.
     #   python extract.py Bachelor-of-Accounting-3-5.pdf
     # so adding a new document doesn't re-extract (and risk changing) the
     # existing ones.
-    pdf_files = sys.argv[1:] or [f for f in os.listdir(PDF_DIR) if f.endswith(".pdf")]
+    requested = sys.argv[1:]
+    for source in STANDALONE_TRANSCRIPTIONS:
+        if not requested or source in requested:
+            extract_standalone(source)
+    if requested and all(name in STANDALONE_TRANSCRIPTIONS for name in requested):
+        return
+    pdf_files = [f for f in requested if f not in STANDALONE_TRANSCRIPTIONS] or \
+        [f for f in os.listdir(PDF_DIR) if f.endswith(".pdf")]
     print(f"Found {len(pdf_files)} PDF files")
 
     for filename in pdf_files:

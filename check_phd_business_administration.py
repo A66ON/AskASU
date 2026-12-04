@@ -106,8 +106,9 @@ def live(runs=3):
             print("        answer was:", " ".join(answer.split()))
     for run in range(runs):
         answer = chat.ask("How much does the PhD in Business Administration cost?", client)[0]
-        ok = NOT_FOUND.search(answer) is not None and "135 credit" not in answer
-        check(ok, f"fees: 'not in the documents' - run {run + 1}")
+        # full fee coverage (every figure, no other PhD's) is in check_fees.py
+        ok = "18900" in re.sub(r"[\s,  ]", "", answer) and not re.search(r"[؀-ۿ]", answer)
+        check(ok, f"fees: in English, final cost 18,900 BHD - run {run + 1}")
         if not ok:
             print("        answer was:", " ".join(answer.split()))
 

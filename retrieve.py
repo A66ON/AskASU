@@ -697,6 +697,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "PhD-in-Accounting": "PhD in Accounting",
     "PhD-in-Public-Law": "PhD in Public Law",
     "PhD-in-Private-Law": "PhD in Private Law",
+    "PhD-Programme-Fees": "PhD Programme Fees",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1346,7 +1347,7 @@ _DUAL_AWARD_FEE_NAMES = {
     "BEng-Hons-Civil-Engineering": "BEng (Hons)",
 }
 FEE_QUESTION = re.compile(
-    r"\b(?:fees?|costs?|tuition|price|pay|paying|scholarships?|how\s+much|expensive|afford)\b", re.I)
+    r"\b(?:fees?|costs?|tuition|price|pay|paying|scholarships?|how\s+much|expensive|cheap(?:er|est)?|afford)\b", re.I)
 
 
 def dual_award_fee_rows(text):
@@ -1421,12 +1422,47 @@ _PROGRAMME_FEES = [
 ]
 
 
+_PHD_QUESTION = re.compile(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", re.I)
+_PHD_NAMES = {"PHD-in-Business-Administration": "PhD in Business Administration", "PhD-in-Accounting": "PhD in Accounting",
+              "PhD-in-Public-Law": "PhD in Public Law", "PhD-in-Private-Law": "PhD in Private Law"}
+
+
+def phd_fee_lines(text):
+    """{programme name: [its fee lines]} from the PhD fee transcription, for a
+    fee question about a PhD - the PhD(s) it names, or all four if it names
+    none. {} otherwise.
+
+    The four PhDs come in two pairs with IDENTICAL boilerplate and different
+    fee tables (Business Administration / Accounting: 400 BHD per credit hour,
+    20%; Public Law / Private Law: 350 BHD, 10%), and the Law pair's
+    credit-hour subtotal before scholarship (18,900) equals the other pair's
+    final cost (18,900) - the same risk of borrowing a look-alike's figures
+    seen with the LLB / BM fees, so the named programme's own rows are
+    repeated after the question (see chat.ask)."""
+    if not (FEE_QUESTION.search(text) and _PHD_QUESTION.search(text)):
+        return {}
+    lowered = text.lower()
+    fee_text = next((d["text"] for d in _document_texts() if d["source"].startswith("PhD-Programme-Fees")), "")
+    found = {}
+    for prefix, subject in _PHD_SUBJECT.items():
+        if re.search(r"^" + subject, lowered):
+            name = _PHD_NAMES[prefix]
+            found[name] = [line.strip() for line in fee_text.splitlines() if line.startswith(name + " - ")]
+    return found
+
+
 def programme_fee_lines(text):
     """[(label, [fee lines], has_annual_total, not_from)] for the programmes
     a fee question names - other than the LLB and BA (Hons) Business
     Management, which dual_award_fee_rows() handles - or [] if `text` isn't
     a fee question."""
     if not FEE_QUESTION.search(text):
+        return []
+    # PhD fees are handled by phd_fee_lines(); without this, "PhD in Business
+    # Administration" / "PhD in Accounting" fee questions also got the
+    # Bachelor's Handbook lines (the triggers are "business administration"
+    # and "accounting")
+    if _PHD_QUESTION.search(text):
         return []
     # Dual Award names are handled elsewhere and contain "law" / "management"
     text = re.sub(r"\bllb\b[^.?!—]*|\bba\s*\(?hons\)?\s*business\s+management\b", " ", text, flags=re.I)
@@ -2042,7 +2078,8 @@ def semantic_matches(question, top_k=5):
 
 
 # University-wide documents: never demoted for being "another programme's".
-_GENERAL_DOCUMENT_PREFIXES = ("Student-Handbook", "Academic-Calendar", "ADMIN-17", "All-Programmes-Taught")
+_GENERAL_DOCUMENT_PREFIXES = ("Student-Handbook", "Academic-Calendar", "ADMIN-17", "All-Programmes-Taught",
+                              "PhD-Programme-Fees")
 
 
 def _demote_other_programmes(pool, question):
