@@ -162,12 +162,54 @@ def text_page_by_cells(page):
             lines.append(text)
     return "\n".join(lines)
 
+# Pages replaced by a written-out transcription, because no automated
+# extraction of them could be trusted: {filename: {page: transcription path}}.
+# The university-wide fee table is ONE page of merged cells drawn as several
+# overlapping table layers - plain text scrambled each programme's rows (the
+# bot called the LLB's 5,760 BD per-year fee the full-degree total and mixed
+# first-year and later-year tiers), per-cell OCR misread figures ("4860 BD" ->
+# "AR60 BD"), and the ruling lines run through merged cells. The transcription
+# (from the rendered page) writes each scholarship tier as one self-contained
+# line; verify_transcription() checks it against the PDF's own text layer on
+# every extraction.
+TRANSCRIBED_PAGES = {
+    "All-Programmes-Taught-in-English2.pdf": {1: "data/transcriptions/All-Programmes-Taught-in-English2.txt"},
+}
+
+def verify_transcription(page, transcription, label):
+    """Every BD amount and percentage must match the PDF's text layer in BOTH
+    directions (nothing dropped, nothing invented), and every number in the
+    transcription must occur somewhere in the PDF. Prints what's wrong."""
+    pdf_text = page.dedupe_chars().extract_text() or ""
+    def amounts(t): return set(re.findall(r"(\d+(?:\.\d+)?)\s*BD", t))
+    def percents(t): return set(re.findall(r"(\d+(?:\.\d+)?)\s*%", t))
+    problems = []
+    for name, fn in (("BD amounts", amounts), ("percentages", percents)):
+        pdf_values, ours = fn(pdf_text), fn(transcription)
+        if pdf_values - ours:
+            problems.append(f"{name} in the PDF but not the transcription: {sorted(pdf_values - ours)}")
+        if ours - pdf_values:
+            problems.append(f"{name} in the transcription but not the PDF: {sorted(ours - pdf_values)}")
+    unknown = set(re.findall(r"\d+(?:\.\d+)?", transcription)) - set(re.findall(r"\d+(?:\.\d+)?", pdf_text))
+    if unknown:
+        problems.append(f"numbers in the transcription that the PDF never prints: {sorted(unknown)}")
+    print(f"  transcription check for {label}: " + ("OK" if not problems else "PROBLEMS"))
+    for p in problems:
+        print(f"    WARNING: {p}")
+
 def extract_pdf(filepath):
     pages_data = []
+    transcribed = TRANSCRIBED_PAGES.get(os.path.basename(filepath), {})
     cell_pages = CELL_OCR_PAGES.get(os.path.basename(filepath), False)
     text_cell_pages = CELL_TEXT_PAGES.get(os.path.basename(filepath), False)
     with pdfplumber.open(filepath) as pdf:
         for i, page in enumerate(pdf.pages):
+            if i + 1 in transcribed:
+                with open(transcribed[i + 1], encoding="utf-8") as f:
+                    text = f.read()
+                verify_transcription(page, text, f"{os.path.basename(filepath)} page {i + 1}")
+                pages_data.append({"page": i + 1, "text": text})
+                continue
             if text_cell_pages is None or (text_cell_pages and i + 1 in text_cell_pages):
                 text = text_page_by_cells(page)
                 if text:

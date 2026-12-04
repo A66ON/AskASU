@@ -781,12 +781,78 @@ def described_codes():
     return _described_codes_cache
 
 
+def _title_key(text):
+    """'Constitutional Law (2)' / 'Constitutional Law 2' / 'Principles of
+    Accounting II' -> comparable lowercase word strings."""
+    text = text.lower().replace("&", " and ")
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    text = re.sub(r"\bii\b", "2", text)
+    text = re.sub(r"\bi\b", "1", text)
+    text = re.sub(r"\s+e\s*$", "", text)  # the trailing "E" marking an English-taught course
+    return " ".join(text.split())
+
+
+_titles_for_lookup_cache = None
+
+
+def _titles_for_lookup():
+    """{code: {titles}} from the glossary AND from description headings - many
+    headings have no dash ("NLAW 252 Constitutional Law (2)"), so the
+    glossary alone has no title for those courses."""
+    global _titles_for_lookup_cache
+    if _titles_for_lookup_cache is None:
+        titles = {code: {title} for code, title in build_code_glossary().items()}
+        for doc in _document_texts():
+            for m in _DESCRIPTION_HEADING.finditer(doc["text"]):
+                line = m.group(0).split("\n", 1)[0]
+                title = re.sub(r"^[ \t]*[A-Z]{2,4}[ \t]?\d{3,4}\b[ \t]*[-–—]?[ \t]*", "", line)
+                title = re.split(r"[ \t]+-[ \t]+\(|\(Prerequisite", title)[0].strip(" -")
+                if title:
+                    titles.setdefault(f"{m.group(1)} {m.group(2)}", set()).add(title)
+        _titles_for_lookup_cache = titles
+    return _titles_for_lookup_cache
+
+
+def codes_named_by_title(question):
+    """Course codes whose title appears in the question, for questions that
+    name a course instead of giving its code.
+
+    Name-only questions were left to semantic search, which can bury the
+    right course: after the LLB descriptors were re-supplied (23 cleanly
+    OCR'd law chunks), "What are the prerequisites for Constitutional Law
+    2?" no longer retrieved NLAW 252's description at all (0 of 5) - it
+    wasn't even in the top 10. Only distinctive titles count - 3+ words, or
+    containing a number - so generic phrases like "English Language" or
+    "Human Rights" inside ordinary questions don't pull in course chunks."""
+    q = f" {_title_key(question)} "
+    # a course titled like a whole programme ("MIS 211 Management Information
+    # Systems") is not a course name in a question about that programme -
+    # matching it buried the fee table under MIS 211's chunks
+    programme_names = {_title_key(re.sub(r"^(Bachelor|Master)( of| in)?\s+", "", _program_label(s)))
+                       for s in {c["source"] for c in load_all_chunks()}}
+    codes = set()
+    for code, titles in _titles_for_lookup().items():
+        for title in titles:
+            key = _title_key(title)
+            words = key.split()
+            if not (len(words) >= 3 or (len(words) >= 2 and any(w.isdigit() for w in words))):
+                continue
+            if any(key == name or key in name for name in programme_names):
+                continue
+            if f" {key} " in q:
+                codes.add(code)
+    return codes
+
+
 def exact_code_matches(question, chunks=None):
     """Find any course-code-like tokens in the question (e.g. 'CSC 437') and
     return chunks whose text literally contains that code. Semantic search
     alone is unreliable for exact codes/numbers, so this catches them directly."""
     chunks = chunks if chunks is not None else load_all_chunks()
     codes = set(f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(question.upper()))
+    if not codes:
+        # no code given - a course named by its title counts as its code
+        codes = codes_named_by_title(question)
     if not codes:
         return []
 

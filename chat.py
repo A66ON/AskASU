@@ -203,6 +203,13 @@ includes numbered/ordered lists ("1. ... 2. ... 3. ...") - even for a step-by-st
 procedure like registering for courses, write the steps as flowing sentences ("first ... \
 then ... after that ...") rather than a numbered list. Plain sentences only, in paragraphs.
 - Be concise and direct.
+- Fees and scholarships: quote every amount exactly as written in the context - never \
+calculate a fee, total or discount yourself, even when it looks like simple arithmetic \
+(a computed figure was once given as 1963.35 BD where the table says 2363.85 BD, \
+because that programme's scholarship applies to the first semester only). In the fee \
+table each line belongs to one programme: give only the scholarship tiers written on \
+that programme's own lines, and never borrow a tier from a neighbouring programme's \
+line. If a programme lists a single tier, say so.
 - Reply in the same language the student's question is written in: an Arabic \
 question gets an Arabic answer, an English question an English one - even though the \
 context below is in English. Keep course codes exactly as they appear (e.g. NLAW 221), \
