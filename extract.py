@@ -426,6 +426,43 @@ SOURCE_TEXT_CORRECTIONS = {
          "9. Financial Analyst\n10. Fraud Analyst\n11. Research Analyst\n12. Consultant\n",
          "2-column list read across the columns; rewritten in order as the page shows it"),
     ],
+    # Master in International Relations brochure (added 2026-12-05; text
+    # layer): sidebar interleaved with the programme boxes, the badge strip's
+    # captions run across columns, 2-column Career Paths with wrapped items.
+    # It has NO fee section.
+    "Master-in-International-Relations-Brochure.pdf": [
+        ("Dr. Khaled AL Mhasneh\nMaster in International Relations\n+973 16036249\nProgramme Details\n"
+         "Khaled.almhasneh@asu.edu.bh\nFinal Qualification Language of Study Mode of Study\nDr. Mahmoud Khalifa\n"
+         "Master in\nArabic Full Time\nInternational Relations\n+973 16036262\nProgramme Structure\n"
+         "mahmoud.khalifa@asu.edu.bh\nNumber of Courses\nStudy Period Total Credit Hours\n9 Courses + Thesis or\n"
+         "2 Years 36 Credit Hours\n10 Courses + Applied Project\n",
+         "Master in International Relations\n"
+         "Programme Coordinator: Dr. Khaled AL Mhasneh | Office Number: +973 16036249 | "
+         "Email: Khaled.almhasneh@asu.edu.bh\n"
+         "Head of Department: Dr. Mahmoud Khalifa | Office Number: +973 16036262 | Email: mahmoud.khalifa@asu.edu.bh\n"
+         "Programme Details\n"
+         "Final Qualification: Master in International Relations | Language of Study: Arabic | Mode of Study: Full Time\n"
+         "Programme Structure\n"
+         "Study Period: 2 Years | Total Credit Hours: 36 Credit Hours | "
+         "Number of Courses: 9 Courses + Thesis, or 10 Courses + Applied Project\n",
+         "sidebar contacts interleaved with the programme boxes; labels and values rejoined as the page shows them"),
+        ("3IN THE0 TOP 301+\nRated 5 Stars in the Ranked 30th in the QS Ranked 613 in the QS Ranked 301+ Worldwide in\n"
+         "Kingdom of Bahrain achieved QS Rating System Arab Region University World University the Times Higher Education\n"
+         "the global accreditation from Rankings 2026 Rankings 2026 University Impact Rankings\n"
+         "the British Quality Assurance\nAgency for Higher Education\n(QAA)",
+         "", "badge strip captions run across columns (as dropped from the other brochures)"),
+        ("1. Diplomatic at the Ministry of Foreign Affairs (Third 5. Expert in international or geopolitical affairs\n"
+         "Secretary, Second Secretary, First Secretary, Consul,\n6. Researcher or strategic analyst in research centres\n"
+         "Chargé d’Affaires)\n7. Officer at the Shura Council or the Council of\n2. Government Sector Officer\n"
+         "Representatives\n3. Officer in Regional and International Organizations\n"
+         "8. Lecturer or researcher in Political Science and\n4. Political, strategic, or security advisor International Relations\n",
+         "1. Diplomatic at the Ministry of Foreign Affairs (Third Secretary, Second Secretary, First Secretary, Consul, "
+         "Chargé d’Affaires)\n2. Government Sector Officer\n3. Officer in Regional and International Organizations\n"
+         "4. Political, strategic, or security advisor\n5. Expert in international or geopolitical affairs\n"
+         "6. Researcher or strategic analyst in research centres\n7. Officer at the Shura Council or the Council of "
+         "Representatives\n8. Lecturer or researcher in Political Science and International Relations\n",
+         "2-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
@@ -640,6 +677,10 @@ TRANSCRIBED_PAGES = {
         1: "data/transcriptions/Master-in-Business-Analytics-Study-Plan-p1.txt"},
     "Master-in-Business-Analytics-Brochure.pdf": {
         1: "data/transcriptions/Master-in-Business-Analytics-Brochure-p1.txt"},
+    # Master in International Relations (added 2026-12-05): one image-only
+    # plan page (181 images)
+    "Master-in-International-Relations-Study-Plan.pdf": {
+        1: "data/transcriptions/Master-in-International-Relations-Study-Plan-p1.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

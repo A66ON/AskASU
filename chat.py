@@ -330,7 +330,10 @@ Business Administration" (taught in Arabic, codes like BA602 / ACF611) - not the
 of Business Administration and not the PhD. The "Master in Business Analytics" (taught in \
 English) is a different master's: its course codes start with MBA (MBA601-MBA612), but \
 "MBA" on its own still means the Master in Business Administration. A master's in \
-business analytics is NOT the Bachelor of Business Administration's Business Analytics track. Name the one the student means; if they don't say which, \
+business analytics is NOT the Bachelor of Business Administration's Business Analytics track. \
+A master's in international relations (ماجستير العلاقات الدولية) is the "Master in \
+International Relations" (taught in Arabic, codes like POL611 / INT611) - not the \
+Bachelor in Political Science. Name the one the student means; if they don't say which, \
 keep "PhD" without guessing. Otherwise "Bachelor of Business Administration" means \
 the general programme.
 
@@ -951,23 +954,31 @@ def ask(question, client, history=None, current_topic=""):
         # (Master CS) - the model put BD on a percentage
         note += " Write scholarship rates as percentages (e.g. 20%), never with BD."
         user_message += note
-    # Master in Business Analytics (added 2026-12-05): no fee document lists
-    # it (not the fee table, Handbook 5.1 or ADMIN-17) and its brochure has
-    # no fee section - only the Master-wide fees apply. Stopgap until its
-    # website Fees tab is transcribed (then use _OWN_FEE_DOCUMENTS instead).
-    if is_fee_question and re.search(r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+analytics\b",
-                                     search_query, re.I) and not programme_fee_lines(search_query):
-        user_message += (
-            "\n\nNote: the available documents do not list the Master in Business Analytics' tuition or any "
-            "scholarships for it (it is not in the fee table, the Student Handbook's tuition table or ADMIN-17, "
-            "and its brochure has no fee section). Only the fees for all Master programmes apply: a 250 BD "
-            "registration fee for the first and second semesters, and an optional summer term at 144.2 BD per "
-            "credit hour (maximum 6 hours) plus a 125 BD registration fee. Say that the tuition is not listed "
-            "and suggest contacting ASU. Do not give the Master in Business Administration's, Master in Law's "
-            "or Master in Computer Science's tuition (2,595.6 BD per year) or the Master in Computer Science's "
-            "20% / 10% scholarships as this programme's, nor the Bachelor's Business Analytics track's fees."
-            + (" Answer in Arabic." if ARABIC_CHARS.search(question) else " Answer in English.")
-        )
+    # Masters that no fee document lists (not the fee table, Handbook 5.1 or
+    # ADMIN-17) and whose brochure has no fee section - only the Master-wide
+    # fees apply. Stopgap until the programme's website Fees tab is
+    # transcribed (then _OWN_FEE_DOCUMENTS gives it fee lines and this stops
+    # firing). The Master in Business Analytics' tab was added the same day;
+    # the Master in International Relations' is pending (the Handbook's
+    # "Master in Political Science" may or may not be the same programme - not
+    # assumed).
+    for name, trigger, also_not in (
+            ("Master in Business Analytics", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+analytics\b",
+             "the Bachelor's Business Analytics track's fees"),
+            ("Master in International Relations",
+             r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+international\s+relations\b",
+             "the Bachelor in Political Science's or the Handbook's 'Master in Political Science' figures")):
+        if is_fee_question and re.search(trigger, search_query, re.I) and not programme_fee_lines(search_query):
+            user_message += (
+                f"\n\nNote: the available documents do not list the {name}'s tuition or any scholarships for it "
+                "(it is not in the fee table, the Student Handbook's tuition table or ADMIN-17, and its brochure "
+                "has no fee section). Only the fees for all Master programmes apply: a 250 BD registration fee "
+                "for the first and second semesters, and an optional summer term at 144.2 BD per credit hour "
+                "(maximum 6 hours) plus a 125 BD registration fee. Say that the tuition is not listed and suggest "
+                "contacting ASU. Do not give another Master programme's tuition (2,595.6 BD per year) or the "
+                f"Master in Computer Science's 20% / 10% scholarships as this programme's, nor {also_not}."
+                + (" Answer in Arabic." if ARABIC_CHARS.search(question) else " Answer in English.")
+            )
     # TOEFL: the Student Handbook's general rule for "any of the master's
     # programmes" is 450, but the Master in Business Analytics' and Master in
     # CS's own brochures say 500 - the Handbook (university-wide, never

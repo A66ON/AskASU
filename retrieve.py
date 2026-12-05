@@ -720,6 +720,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "Master-in-Law": "Master in Law",
     "Master-in-Business-Administration": "Master in Business Administration",
     "Master-in-Business-Analytics": "Master in Business Analytics",
+    "Master-in-International-Relations": "Master in International Relations",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1286,6 +1287,23 @@ _KEYWORD_GUARANTEED_PHRASES = [
                    r"years?|credit)\b)", re.I),
         re.compile(r"PGCert|Year 1, Semester 1:"),
         "Master-in-Business-Analytics-Study-Plan",
+    ),
+    # Master in International Relations: entry requirements 4-6 (TOEFL 450,
+    # interview) are a headingless chunk; the plan / elective pool for
+    # structure questions
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\binternational\s+relations\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|admit|"
+                   r"requirements?|eligib\w*|apply|toefl|english|interview)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements|TOEFL"),
+        "Master-in-International-Relations-Brochure",
+    ),
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\binternational\s+relations\b)"
+                   r"(?=.*\b(?:electives?|optional|choose|choice|courses?|study\s+plan|plan|tracks?|thesis|project|"
+                   r"semesters?|years?|credit)\b)", re.I),
+        re.compile(r"^Elective: |Year 1, Semester 1:", re.M),
+        "Master-in-International-Relations-Study-Plan",
     ),
     # MBA brochure: entry requirement 9 (TOEFL 450) is a headingless chunk
     (
@@ -2172,6 +2190,12 @@ _PROGRAM_FAMILIES = [
      "Master-in-Business-Analytics", _BUSINESS_FAMILY_PREFIXES, True),
     (("business analytics", "analytics track"),
      "Business-Analytics-Track", _BUSINESS_FAMILY_PREFIXES, True),
+    # Master in International Relations (added 2026-12-05): same department
+    # and subject area as the Bachelor in Political Science (POL codes)
+    (("master in international relations", "master of international relations", "master's in international relations",
+      "masters in international relations", "master's degree in international relations",
+      "master degree in international relations"),
+     "Master-in-International-Relations", ("Master-in-International-Relations", "Bachelor-of-Political-Science"), True),
     # not "human resource(s)" alone: BA231 Human Resources Management is a
     # course in all three business programmes, and most HR-track course
     # names contain the phrase

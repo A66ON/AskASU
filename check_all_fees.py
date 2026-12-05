@@ -173,6 +173,10 @@ programme("Master in Business Administration", "confirmed", None, "Master’s De
 # CS's structure, 20% / 10%); must not get the Bachelor track's 2,781 BD
 programme("Master in Business Analytics", "confirmed", docs="Master-in-Business-Analytics", required=["2595.6"],
           forbidden=["2781"], fee_doc="Master-in-Business-Analytics-Fees")
+# Master in International Relations (added 2026-12-05): in NO fee document
+# (its Fees tab not supplied yet) - stopgap note; must not borrow
+programme("Master in International Relations", "not documented", docs="Master-in-International-Relations",
+          forbidden=["2595.6", "1297.8"])
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])
@@ -351,7 +355,7 @@ def _plan_total(text):
 # ------------------------------------------------------------------- live
 NOT_DOCUMENTED = re.compile(r"not (?:been )?(?:listed|included|available|provided|stated|specified|given|in the)|"
                             r"isn['’]?t (?:listed|included|in)|do(?:es)? not (?:include|list|contain|provide|give|specify)|"
-                            r"do(?:es)? not have (?:a |any )?(?:fee|tuition|cost)|"
+                            r"do(?:es)? not have (?:a |any )?(?:specific |separate )?(?:fee|tuition|cost)|"
                             r"no (?:fee|tuition|cost)|contact (?:the )?ASU|غير (?:مذكور|متوفر|متاح)", re.I)
 
 
