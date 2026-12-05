@@ -386,6 +386,46 @@ SOURCE_TEXT_CORRECTIONS = {
     "Master-in-Business-Administration-Course-Descriptions.pdf": [
         ("ECQ601 - Managerial Economics", "ECO601 - Managerial Economics", "OCR read the O of ECO as Q"),
     ],
+    # Master in Business Analytics (added 2026-12-05). Description headings
+    # are "Title (CODE):" - the description parser reads a CODE at the start
+    # of a line, so none of the 12 courses counted as described; rewritten
+    # code-first. MBA607's heading prints "MABA607" (and "Application"
+    # singular; the plan has "Applications") - the typo stays visible so a
+    # search for it still lands here, and MABA607 is aliased to MBA607
+    # (retrieve.CODE_ALIASES).
+    "Master-in-Business-Analytics-Course-Descriptions.pdf": [
+        ("Foundations for Business Analytics (MBA601):", "MBA601 Foundations for Business Analytics", "heading code-first"),
+        ("Visualization for Business (MBA602):", "MBA602 Visualization for Business", "heading code-first"),
+        ("Data Mining for Business (MBA603):", "MBA603 Data Mining for Business", "heading code-first"),
+        ("Artificial Intelligence for Business (MBA604):", "MBA604 Artificial Intelligence for Business",
+         "heading code-first"),
+        ("Research Methods (MBA605):", "MBA605 Research Methods", "heading code-first"),
+        ("Machine Learning (MBA606):", "MBA606 Machine Learning", "heading code-first"),
+        ("Big Data Analytics and Application (MABA607):",
+         "MBA607 Big Data Analytics and Applications\nNote: this heading prints the code as MABA607 and the "
+         "title as 'Big Data Analytics and Application' - it is the study plan's MBA607.",
+         "heading code-first; the source's MABA607 typo kept visible"),
+        ("Decision Analytics (MBA608):", "MBA608 Decision Analytics", "heading code-first"),
+        ("Consultancy Practice (MBA609):", "MBA609 Consultancy Practice", "heading code-first"),
+        ("Special Topics in Business Analytics (MBA610):", "MBA610 Special Topics in Business Analytics",
+         "heading code-first (twice - Option 1 and Option 2)"),
+        ("Applied Project (MBA611):", "MBA611 Applied Project", "heading code-first"),
+        ("Thesis (MBA612):", "MBA612 Thesis", "heading code-first"),
+        ("(Al)", "(AI)", "OCR read AI as Al"),
+        (" Al ", " AI ", "OCR read AI as Al"),
+        (" Al,", " AI,", "OCR read AI as Al"),
+    ],
+    # Master in Business Analytics brochure page 2 (text layer): 2-column
+    # Career Paths list read across the columns
+    "Master-in-Business-Analytics-Brochure.pdf": [
+        ("1. Data Analyst 7. Supply Chain Analyst\n2. Business Intelligence Analyst 8. Risk Analyst\n"
+         "3. Data Scientist 9. Financial Analyst\n4. Business Analyst 10. Fraud Analyst\n"
+         "5. Operations Analyst 11. Research Analyst\n6. Marketing Analyst 12. Consultant\n",
+         "1. Data Analyst\n2. Business Intelligence Analyst\n3. Data Scientist\n4. Business Analyst\n"
+         "5. Operations Analyst\n6. Marketing Analyst\n7. Supply Chain Analyst\n8. Risk Analyst\n"
+         "9. Financial Analyst\n10. Fraud Analyst\n11. Research Analyst\n12. Consultant\n",
+         "2-column list read across the columns; rewritten in order as the page shows it"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
@@ -590,6 +630,16 @@ TRANSCRIBED_PAGES = {
         1: "data/transcriptions/Master-in-Business-Administration-Study-Plan-p1.txt"},
     "Master-in-Business-Administration-Brochure.pdf": {
         1: "data/transcriptions/Master-in-Business-Administration-Brochure-p1.txt"},
+    # Master in Business Analytics (added 2026-12-05): the plan is one
+    # image-only page (147 images); the brochure's page 1 text layer DROPS
+    # lines (half the "Brief" paragraph, the ends of aims 1 and 4) -
+    # transcribed from the rendered page. (The plan page has a 25-character
+    # junk text layer - just over verify_transcription's 20-character "no
+    # text layer" cut-off - so its check prints PROBLEMS; harmless.)
+    "Master-in-Business-Analytics-Study-Plan.pdf": {
+        1: "data/transcriptions/Master-in-Business-Analytics-Study-Plan-p1.txt"},
+    "Master-in-Business-Analytics-Brochure.pdf": {
+        1: "data/transcriptions/Master-in-Business-Analytics-Brochure-p1.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):

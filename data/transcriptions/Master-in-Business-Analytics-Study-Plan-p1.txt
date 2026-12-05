@@ -1,0 +1,21 @@
+Master in Business Analytics - Study Plan, year-by-year schedule (taught in English; 2 years, 36 credit hours).
+To be awarded the Master's degree, students must successfully complete a total of 36 credit hours through one of two pathways: a Thesis Option or an Applied Project Option.
+EARLY EXIT - Postgraduate Certificate in Business Analytics (PGCert BusAn): students can exit the programme early with a Postgraduate Certificate in Business Analytics (PGCert BusAn) upon the successful completion of 12 credit hours during Year One, Semester One (the four Year 1 First Semester courses MBA601, MBA602, MBA603 and MBA604; 12 ASU credits, 48 NQF credits).
+Each line is one row of the plan: year, semester, course code, course title, credit hours, prerequisite where printed, and NQF credit / level.
+
+Year 1, Semester 1: MBA601 Foundations for Business Analytics - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 1: MBA602 Visualization for Business - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 1: MBA603 Data Mining for Business - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 1: MBA604 Artificial Intelligence for Business - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+After Year 1, Semester 1: exit point - Postgraduate Certificate in Business Analytics (PGCert BusAn), 12 credit hours (NQF credit 48).
+Year 1, Semester 2: MBA605 Research Methods - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 2: MBA606 Machine Learning - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 2: MBA607 Big Data Analytics and Applications - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9) (the course description heading prints it as "MABA607 Big Data Analytics and Application")
+Year 1, Semester 2: MBA608 Decision Analytics - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 2, Semester 1 (Option 1 - Applied Project): MBA609 Consultancy Practice - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 2, Semester 1 (Option 1 - Applied Project): MBA610 Special Topics in Business Analytics - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 2, Semester 1 (Option 1 - Applied Project): MBA611 Applied Project - 6 credit hours, prerequisite MBA605 + Pass 75% of the study plan courses (NQF credit 24, NQF level 9)
+Year 2, Semester 1 (Option 2 - Thesis): MBA610 Special Topics in Business Analytics - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 2, Semester 1 (Option 2 - Thesis): MBA612 Thesis - 9 credit hours, prerequisite MBA605 + Pass 75% of the study plan courses (NQF credit 36, NQF level 9)
+
+Totals (printed): 36 credit hours, 144 NQF credits. Applied Project option: 8 Year 1 courses (24) + MBA609 + MBA610 (6) + MBA611 Applied Project (6) = 36 - 10 courses + Applied Project. Thesis option: 8 Year 1 courses (24) + MBA610 (3) + MBA612 Thesis (9) = 36 - 9 courses + Thesis.

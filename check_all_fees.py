@@ -169,6 +169,10 @@ programme("Master in Law", "confirmed", None, "Master’s Degree in Law", "Maste
 programme("Master in Business Administration", "confirmed", None, "Master’s Degree in Business Administration",
           "Master in Business Administration", "Master-in-Business-Administration", ["144.2", "2595.6"],
           forbidden=["92.7"], fee_doc="Master-in-Business-Administration-Fees")
+# Master in Business Analytics (added 2026-12-05): in NO fee document - a
+# stopgap note gives only the Master-wide fees
+programme("Master in Business Analytics", "not documented", docs="Master-in-Business-Analytics",
+          forbidden=["2595.6", "1297.8", "2781"])
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])

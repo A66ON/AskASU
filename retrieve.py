@@ -264,8 +264,11 @@ def build_code_glossary():
     # Making" (plan: "Data Analytics and Decision Making") and BA631 "Human
     # Resource Management" (plan: "Human Resources Management"). The plan
     # transcription's rows also give the description's wording.
+    # (Same for the Master in Business Analytics, whose dash-less "MBA601
+    # Foundations..." headings give the glossary nothing.)
     for doc in _document_texts():
-        if doc["source"].startswith("Master-in-Business-Administration-Study-Plan"):
+        if doc["source"].startswith(("Master-in-Business-Administration-Study-Plan",
+                                     "Master-in-Business-Analytics-Study-Plan")):
             for m in re.finditer(r"(?m)^(?:Elective|Year \d, Semester \d(?: \([^)]*\))?): ([A-Z]{2,3})(\d{3}) "
                                  r"([^\n(]+?)(?= - | \(|$)", doc["text"]):
                 glossary[f"{m.group(1)} {m.group(2)}"] = m.group(3).strip()
@@ -716,6 +719,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # (the last two are the same Course Description content)
     "Master-in-Law": "Master in Law",
     "Master-in-Business-Administration": "Master in Business Administration",
+    "Master-in-Business-Analytics": "Master in Business Analytics",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -804,8 +808,18 @@ def _has_description_heading(text, code):
 _described_codes_cache = None
 
 
+# Course codes the sources misprint, -> the real code. "MABA607": the
+# Master in Business Analytics' description heading for MBA607 Big Data
+# Analytics and Applications (the study plan says MBA607).
+CODE_ALIASES = {"MABA 607": "MBA 607"}
+# Extra titles a source uses for a course (looked up like any other title):
+# MBA607's description heading says "Application" (singular).
+TITLE_ALIASES = {"MBA 607": ["Big Data Analytics and Application"]}
+
+
 def described_codes():
-    """Every course code that has a description somewhere in the corpus."""
+    """Every course code that has a description somewhere in the corpus
+    (and any alias of one)."""
     global _described_codes_cache
     if _described_codes_cache is None:
         _described_codes_cache = {
@@ -813,6 +827,7 @@ def described_codes():
             for doc in _document_texts()
             for m in _DESCRIPTION_HEADING.finditer(doc["text"])
         }
+        _described_codes_cache |= {alias for alias, real in CODE_ALIASES.items() if real in _described_codes_cache}
     return _described_codes_cache
 
 
@@ -856,7 +871,8 @@ def _titles_for_lookup():
             # BA603 Data Analytics and Decision Making - ..." - its description
             # says "Data Driven Decision Making"; "(Thesis Track)" rows and
             # "Elective: BA645 Total Quality Management" lines with no " - ")
-            if doc["source"].lower().startswith(("phd-in-", "master-in-business-administration")):
+            if doc["source"].lower().startswith(("phd-in-", "master-in-business-administration",
+                                                 "master-in-business-analytics")):
                 for m in re.finditer(r"(?m)^(?:Compulsory|Elective|Year \d, Semester \d(?: \([^)]*\))?): "
                                      r"([A-Z]{2,3})(\d{3}) ([^\n(]+?)(?= - | \(|$)", doc["text"]):
                     titles.setdefault(f"{m.group(1)} {m.group(2)}", set()).add(m.group(3).strip())
@@ -870,6 +886,8 @@ def _titles_for_lookup():
                 code = f"{m.group(1)} {m.group(2)}"
                 if code not in titles:
                     titles[code] = {m.group(3).strip()}
+        for code, extra in TITLE_ALIASES.items():
+            titles.setdefault(code, set()).update(extra)
         _titles_for_lookup_cache = titles
     return _titles_for_lookup_cache
 
@@ -899,7 +917,7 @@ def codes_named_by_title(question, by_programme=True):
     # matching it buried the fee table under MIS 211's chunks
     programme_names = {_title_key(re.sub(r"^(Bachelor|Master)( of| in)?\s+", "", _program_label(s)))
                        for s in {c["source"] for c in load_all_chunks()}}
-    codes = set()
+    matched_keys = {}
     for code, titles in _titles_for_lookup().items():
         for title in titles:
             key = _title_key(title)
@@ -909,7 +927,13 @@ def codes_named_by_title(question, by_programme=True):
             if any(key == name or key in name for name in programme_names):
                 continue
             if f" {key} " in q:
-                codes.add(code)
+                matched_keys.setdefault(code, set()).add(key)
+    # the longest title wins: "Big Data Analytics and Application" also
+    # contains "Big Data Analytics" (MIS441, MCS621) - a code whose matched
+    # titles all sit inside another code's longer matched title is dropped
+    all_keys = {k for keys in matched_keys.values() for k in keys}
+    codes = {code for code, keys in matched_keys.items()
+             if any(not any(k != other and f" {k} " in f" {other} " for other in all_keys) for k in keys)}
     # one title, several programmes: "Data Driven Decision Making" is both
     # MCS625 (Master in CS, undescribed) and BA603 (MBA). When the question
     # names a programme, keep the codes that programme's documents print -
@@ -936,6 +960,7 @@ def exact_code_matches(question, chunks=None):
         codes = codes_named_by_title(question)
     if not codes:
         return []
+    codes |= {CODE_ALIASES[c] for c in codes if c in CODE_ALIASES}  # "MABA607" -> also MBA607
 
     # Ranked, not in file order: only the first few retrieved chunks reach the
     # model, and a course can be DESCRIBED in one file but merely MENTIONED
@@ -1245,6 +1270,23 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"^Elective: |Programme Elective Courses|Year 1, Semester 1:", re.M),
         "Master-in-Business-Administration-Study-Plan",
     ),
+    # Master in Business Analytics brochure: Career Paths / Entry
+    # Requirements (TOEFL 500) weren't retrieved for a career question
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bbusiness\s+analytics\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|admit|"
+                   r"requirements?|eligib\w*|apply|toefl|english|interview)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements"),
+        "Master-in-Business-Analytics-Brochure",
+    ),
+    # its study plan (PGCert exit, both options) for structure questions
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bbusiness\s+analytics\b)"
+                   r"(?=.*\b(?:exit|certificate|pgcert|courses?|study\s+plan|plan|options?|thesis|project|semesters?|"
+                   r"years?|credit)\b)", re.I),
+        re.compile(r"PGCert|Year 1, Semester 1:"),
+        "Master-in-Business-Analytics-Study-Plan",
+    ),
     # MBA brochure: entry requirement 9 (TOEFL 450) is a headingless chunk
     (
         re.compile(r"(?=.*\b(?:master|mba)\b)(?=.*\b(?:business\s+administration|mba)\b)"
@@ -1539,7 +1581,8 @@ _PROGRAMME_FEES = [
 # rate and CS Bridging with the general CS programme's 2,781 BD/year
 # (check_all_fees.py).
 _OWN_FEE_DOCUMENTS = [
-    ("Business Analytics Track", r"\bbusiness\s+analytics\b|\banalytics\s+track\b",
+    # not the Master in Business Analytics (its name contains "business analytics")
+    ("Business Analytics Track", r"^(?!.*\bmaster)(?:.*\bbusiness\s+analytics\b|.*\banalytics\s+track\b)",
      "Business-Analytics-Track-Fees", "Business Analytics Track - ", "Bachelor of Business Administration", None),
     ("Human Resources Track", r"\bhuman\s+resources?\s+(?:management\s+)?track\b|\bhr\s+track\b|\btrack\s+in\s+human\s+resources\b",
      "Human-Resources-Track-Fees", "Human Resources Track - ", "Bachelor of Business Administration", None),
@@ -2041,7 +2084,7 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # titles ("Principles of Management" is BA101 in the Arabic-taught ones).
 _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track",
                              "BA-Hons-Business-Managment", "PHD-in-Business-Administration",
-                             "Master-in-Business-Administration")
+                             "Master-in-Business-Administration", "Master-in-Business-Analytics")
 # The English-taught Bachelor in Accounting and Finance (ACF codes) and the
 # Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
@@ -2116,6 +2159,11 @@ _PROGRAM_FAMILIES = [
     # the general programme the generic one ("... Business Analytics Track of
     # the Bachelor in Business Administration" also says "business
     # administration")
+    # the Master in Business Analytics (added 2026-12-05) - its name contains
+    # the track's keyword; see the containment rule in _detect_program_prefix
+    (("master in business analytics", "master of business analytics", "master's in business analytics",
+      "masters in business analytics", "master's degree in business analytics", "master degree in business analytics"),
+     "Master-in-Business-Analytics", _BUSINESS_FAMILY_PREFIXES, True),
     (("business analytics", "analytics track"),
      "Business-Analytics-Track", _BUSINESS_FAMILY_PREFIXES, True),
     # not "human resource(s)" alone: BA231 Human Resources Management is a
@@ -2183,8 +2231,22 @@ def _detect_program_prefix(text):
                      if re.search(trigger, lowered))
     if bridging:
         return bridging, _ENGINEERING_FAMILY_PREFIXES, True
+    # Each entry's keyword spans; an entry whose every match lies INSIDE a
+    # longer match of another entry is dropped - "business analytics" inside
+    # "master in business analytics" is not the Bachelor's Business
+    # Analytics track (both entries promote, so the usual promote filter kept
+    # both and the track's chunks competed with the Master's).
+    spans = {}
+    for keywords, prefix, family, promote in _PROGRAM_FAMILIES:
+        found = [(m.start(), m.end()) for kw in keywords for m in re.finditer(re.escape(kw), lowered)]
+        if found:
+            spans[prefix] = found
+    def inside_other(prefix):
+        return all(any(o_start <= s and e <= o_end and (o_end - o_start) > (e - s)
+                       for other, o_spans in spans.items() if other != prefix for o_start, o_end in o_spans)
+                   for s, e in spans[prefix])
     matched = [(prefix, family, promote) for keywords, prefix, family, promote in _PROGRAM_FAMILIES
-               if any(kw in lowered for kw in keywords)]
+               if prefix in spans and not inside_other(prefix)]
     if not matched:
         return None
     family = matched[0][1]
