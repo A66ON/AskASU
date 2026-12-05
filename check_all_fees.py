@@ -173,10 +173,11 @@ programme("Master in Business Administration", "confirmed", None, "Master’s De
 # CS's structure, 20% / 10%); must not get the Bachelor track's 2,781 BD
 programme("Master in Business Analytics", "confirmed", docs="Master-in-Business-Analytics", required=["2595.6"],
           forbidden=["2781"], fee_doc="Master-in-Business-Analytics-Fees")
-# Master in International Relations (added 2026-12-05): in NO fee document
-# (its Fees tab not supplied yet) - stopgap note; must not borrow
-programme("Master in International Relations", "not documented", docs="Master-in-International-Relations",
-          forbidden=["2595.6", "1297.8"])
+# Master in International Relations (added 2026-12-05): its own Fees tab
+# (screenshot cut off before the summer line - the fee table's Master-wide
+# summer note is attached)
+programme("Master in International Relations", "confirmed", docs="Master-in-International-Relations",
+          required=["2595.6"], fee_doc="Master-in-International-Relations-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])

@@ -944,6 +944,15 @@ def ask(question, client, history=None, current_topic=""):
                 note += (" Give every figure on the page: the fee per credit hour, the per-semester and "
                          "per-year fees, any registration fee, the scholarships (or that none are listed) "
                          "and the summer-term terms.")
+            # the page has no (visible) summer line, so the fee table's note for
+            # all Master programmes was attached - asked about summer fees, the
+            # Master in International Relations answer still said "no summer
+            # fee is listed on the page" (3 of 3)
+            if any(line.startswith("ASU fee table note (all Master programmes)") for line in lines):
+                note += (" The programme's own page shows no summer-term figures, but the fee table's note "
+                         "for ALL Master programmes (listed above) applies to it: give those summer terms "
+                         "(144.2 BD per credit hour, at most 6 credit hours, plus a 125 BD registration fee) "
+                         "when summer fees are asked about.")
         else:
             note += ("The documents give no yearly or total fee for this programme - only the fee per credit "
                      "hour and the number of credit hours. Say that, and do not multiply them into a yearly "

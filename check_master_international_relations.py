@@ -14,9 +14,12 @@ Descriptions (OCR'd, clean, code-first headings). Points this checks:
     POL642 "Diplomatic and Consular Relations E" (trailing E, both files).
   - Routing: its own programme (family with the Bachelor in Political
     Science - same department, POL codes).
-  - Fees: in NO document (no fee table / Handbook / ADMIN-17 row - the
-    Handbook's "Master in Political Science" is not assumed to be it; no fee
-    section in the brochure) - a stopgap note gives the Master-wide fees.
+  - Fees: not in the fee table / Handbook / ADMIN-17 (the Handbook's "Master
+    in Political Science" is not assumed to be it) or the brochure; its
+    website Fees tab is transcribed (2026-12-05): 144.2 BD per credit hour,
+    1,297.8 BD per semester, 2,595.6 BD per year, 250 BD registration, 20% /
+    10% first semester only. The screenshot is cut off before any summer
+    line, so the fee table's note for all Master programmes is attached.
 """
 import os
 import re
@@ -74,8 +77,14 @@ def deterministic():
     check(any("Elective: POL644" in c["text"] for c in top), "elective question gets the pool")
     top = r.retrieve("What are the entry requirements for the Master in International Relations?")
     check(any("TOEFL" in c["text"] and c["source"].startswith(MIR) for c in top), "entry question gets the TOEFL chunk")
-    check(not r.programme_fee_lines("How much does the Master in International Relations cost?"),
-          "no fee lines (none documented; not the Political Science ones)")
+    lines = dict((l, x) for l, x, *_ in r.programme_fee_lines("How much does the Master in International Relations cost?"))
+    text = " ".join(lines.get("Master in International Relations", []))
+    check(list(lines) == ["Master in International Relations"] and all(x in text for x in (
+        "fees per credit hour: 144.2 BD", "first semester: 1,297.8 BD", "per year: 2,595.6 BD", "registration fees: 250 BD",
+        "FIRST SEMESTER ONLY", "20% for graduates of ASU", "10% for other applicants")),
+        "own fee lines: 144.2 / 1,297.8 / 2,595.6 BD, 250 BD, 20% / 10% first semester only")
+    check("ASU fee table note (all Master programmes): Summer term" in text,
+          "page shows no summer line -> the fee table's Master-wide summer note attached")
 
 
 def live(runs=3):
@@ -100,8 +109,11 @@ def live(runs=3):
     ask("How many electives do I take on the thesis track of the Master in International Relations?",
         lambda a: re.search(r"\b(?:two|2)\b", a, re.I), "thesis track: 2 electives")
     ask("How much does the Master in International Relations cost?",
-        lambda a: re.search(r"not (?:listed|included|provided|available|specified|in the)|do(?:es)? not (?:include|list|contain|provide|have)", a, re.I)
-        and not re.search(r"2[,\s]?595|1[,\s]?297|92\.7|\b(?:20|10)\s?%", a), "fees: not listed, nothing borrowed")
+        lambda a: all(x in re.sub(r"[\s, ]", "", a) for x in ("2595.6", "250"))
+        and re.search(r"\b20\s?%", a) and re.search(r"\b10\s?%", a) and not re.search(r"92\.7", a),
+        "fees: 2,595.6 BD/year, 250 BD, 20% / 10%")
+    ask("What are the summer fees for the Master in International Relations?",
+        lambda a: "144.2" in a and "125" in a, "summer: the Master-wide 144.2 BD + 125 BD")
     # answers paraphrase the roles ("government sector officer roles") -
     # match each by its distinctive words
     role_words = ["ministry of foreign affairs", "government sector", "regional and international organi",

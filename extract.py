@@ -952,6 +952,11 @@ STANDALONE_TRANSCRIPTIONS = {
     # summer line is partly hidden in the screenshot
     "Master-in-Business-Analytics-Fees-ASU-Website.txt":
         "data/transcriptions/Master-in-Business-Analytics-Fees-ASU-Website.txt",
+    # the Master in International Relations' Fees tab (screenshot,
+    # 2026-12-05): Master CS's structure (20% / 10%); the screenshot is cut
+    # off after "limited number of seats" - nothing below is transcribed
+    "Master-in-International-Relations-Fees-ASU-Website.txt":
+        "data/transcriptions/Master-in-International-Relations-Fees-ASU-Website.txt",
 }
 
 

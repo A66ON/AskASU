@@ -1626,6 +1626,13 @@ _OWN_FEE_DOCUMENTS = [
     ("Master in Business Analytics", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+analytics\b",
      "Master-in-Business-Analytics-Fees", "Master in Business Analytics - ", "Master in Business Analytics",
      "the Bachelor's Business Analytics track (92.7 BD per credit hour, 2,781 BD per year, 30% / 15% tiers)"),
+    # the Master in International Relations' own Fees tab (replaces
+    # chat.ask()'s "tuition not listed" stopgap)
+    ("Master in International Relations",
+     r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+international\s+relations\b",
+     "Master-in-International-Relations-Fees", "Master in International Relations - ", "Master in International Relations",
+     "the Bachelor in Political Science (92.700 BD per credit hour) or the Student Handbook's 'Master in Political "
+     "Science' line"),
     # the MBA's own Fees tab: same as the Master in Law's
     ("Master in Business Administration",
      r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b",
@@ -1688,6 +1695,16 @@ def programme_fee_lines(text):
         if re.search(trigger, text, re.I):
             own = next((d["text"] for d in _document_texts() if d["source"].startswith(source)), "")
             lines = [f"{label} fee page: {line.strip()}" for line in own.splitlines() if line.startswith(line_prefix)]
+            # a Master whose page has no (visible) summer line - the Master in
+            # International Relations' screenshot is cut off before it: the
+            # fee table's note for all Master programmes applies (asked about
+            # summer fees, the answer had said none were given)
+            # (a summer line WITH a figure - the cut-off page's note "including
+            # any summer-term line, is not visible" mentions summer too)
+            if lines and label.startswith("Master") and not any(re.search(r"(?i)summer[^.]*\d", l) for l in lines):
+                m = re.search(r"Summer term for ASU Master Programmes[^\n]*", fee_text)
+                if m:
+                    lines.append(f"ASU fee table note (all Master programmes): {m.group(0).strip()}")
             if lines:
                 found.append((label, lines, True, not_from))
                 skip_parents.add(parent)
