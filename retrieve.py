@@ -259,6 +259,17 @@ def build_code_glossary():
             if _is_sane_title(title):
                 glossary[code] = title
 
+    # The MBA's study plan titles are canonical for its own codes (as for the
+    # HR track's BA433): its descriptions call BA603 "Data Driven Decision
+    # Making" (plan: "Data Analytics and Decision Making") and BA631 "Human
+    # Resource Management" (plan: "Human Resources Management"). The plan
+    # transcription's rows also give the description's wording.
+    for doc in _document_texts():
+        if doc["source"].startswith("Master-in-Business-Administration-Study-Plan"):
+            for m in re.finditer(r"(?m)^(?:Elective|Year \d, Semester \d(?: \([^)]*\))?): ([A-Z]{2,3})(\d{3}) "
+                                 r"([^\n(]+?)(?= - | \(|$)", doc["text"]):
+                glossary[f"{m.group(1)} {m.group(2)}"] = m.group(3).strip()
+
     _glossary_cache = glossary
     return glossary
 
@@ -704,6 +715,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # Master in Law (added 2026-12-05): -Brochure, -4-8 and -Course-Descriptions
     # (the last two are the same Course Description content)
     "Master-in-Law": "Master in Law",
+    "Master-in-Business-Administration": "Master in Business Administration",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -840,9 +852,13 @@ def _titles_for_lookup():
         # wording where it differs from the description ("Advanced Studies in
         # Cybercrime Law" = PPL733 "... Information Technology Crimes").
         for doc in _document_texts():
-            if doc["source"].lower().startswith("phd-in-"):
-                for m in re.finditer(r"(?m)^(?:Compulsory|Elective|Year \d, Semester \d): ([A-Z]{3})(\d{3}) "
-                                     r"([^\n(]+?)(?= - | \()", doc["text"]):
+            # (and the MBA's transcribed plan, 2026-12-05: "Year 1, Semester 1:
+            # BA603 Data Analytics and Decision Making - ..." - its description
+            # says "Data Driven Decision Making"; "(Thesis Track)" rows and
+            # "Elective: BA645 Total Quality Management" lines with no " - ")
+            if doc["source"].lower().startswith(("phd-in-", "master-in-business-administration")):
+                for m in re.finditer(r"(?m)^(?:Compulsory|Elective|Year \d, Semester \d(?: \([^)]*\))?): "
+                                     r"([A-Z]{2,3})(\d{3}) ([^\n(]+?)(?= - | \(|$)", doc["text"]):
                     titles.setdefault(f"{m.group(1)} {m.group(2)}", set()).add(m.group(3).strip())
         # Un-numbered plan rows "MCS625 Data Driven Decision Making 3 -" (the
         # Master in Computer Science plan) - ONLY for codes with no title from
@@ -858,7 +874,15 @@ def _titles_for_lookup():
     return _titles_for_lookup_cache
 
 
-def codes_named_by_title(question):
+def programmes_printing_code(code):
+    """Programme labels of the documents that print `code` ("MCS 625" ->
+    {"Master Computer Science"})."""
+    compact = code.replace(" ", "")
+    return {_program_label(c["source"]) for c in load_all_chunks()
+            if re.search(rf"\b{re.escape(code)}\b|\b{re.escape(compact)}\b", c["text"])}
+
+
+def codes_named_by_title(question, by_programme=True):
     """Course codes whose title appears in the question, for questions that
     name a course instead of giving its code.
 
@@ -886,6 +910,18 @@ def codes_named_by_title(question):
                 continue
             if f" {key} " in q:
                 codes.add(code)
+    # one title, several programmes: "Data Driven Decision Making" is both
+    # MCS625 (Master in CS, undescribed) and BA603 (MBA). When the question
+    # names a programme, keep the codes that programme's documents print -
+    # otherwise an MBA question got MCS625's "no description" note.
+    if len(codes) > 1 and by_programme:
+        detected = _detect_program_prefix(question)
+        if detected:
+            own = {c for c in codes
+                   if any(ch["source"].startswith(detected[0]) and c.replace(" ", "") in ch["text"].replace(" ", "")
+                          for ch in load_all_chunks())}
+            if own:
+                return own
     return codes
 
 
@@ -1200,6 +1236,23 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"Career Paths|Entry Requirements"),
         "Master-in-Law-Brochure",
     ),
+    # MBA study plan's elective pool ("Which electives can I choose in the
+    # MBA?" got "I don't have the list" - the chunk wasn't retrieved)
+    (
+        re.compile(r"(?=.*\b(?:master|mba)\b)(?=.*\b(?:business\s+administration|mba)\b)"
+                   r"(?=.*\b(?:electives?|optional|choose|choice|courses?|study\s+plan|plan|tracks?|thesis|project)\b)",
+                   re.I),
+        re.compile(r"^Elective: |Programme Elective Courses|Year 1, Semester 1:", re.M),
+        "Master-in-Business-Administration-Study-Plan",
+    ),
+    # MBA brochure: entry requirement 9 (TOEFL 450) is a headingless chunk
+    (
+        re.compile(r"(?=.*\b(?:master|mba)\b)(?=.*\b(?:business\s+administration|mba)\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|admit|"
+                   r"requirements?|eligib\w*|apply|toefl|english|interview|recommendation)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements|TOEFL"),
+        "Master-in-Business-Administration-Brochure",
+    ),
 ]
 
 # The two PhD programmes (see _phd_programmes_named): for each, its plan
@@ -1458,7 +1511,17 @@ _PROGRAMME_FEES = [
      None, "Bachelor’s Degree in Law",
      "the LLB (Hons) Law - its 160 BD per credit hour, 147 credit hours, 6,240 / 5,760 BD per year and its "
      "scholarship tiers belong to the LLB, and the Handbook's 'Bachelor of Law 480 5880' line is the LLB too"),
-    ("Bachelor of Business Administration", r"\bbusiness\s+administration\b",
+    # Master in Business Administration (added 2026-12-05): Handbook 5.1.1 (=
+    # ADMIN-17) rate and credit hours + the Master-wide fees; its brochure has
+    # no fee section and no fee page is ingested
+    ("Master in Business Administration",
+     r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b",
+     None, "Master’s Degree in Business Administration",
+     "the Bachelor of Business Administration (92.700 BD per credit hour, 135 credit hours) or the Master in "
+     "Computer Science's 20% / 10% partial scholarships"),
+    # not a Master / MBA question ("Master in Business Administration" says
+    # "business administration" too - it got this line before the MBA was added)
+    ("Bachelor of Business Administration", r"^(?!.*\b(?:master|mba)\b).*\bbusiness\s+administration\b",
      None, "Bachelor’s Degree in Business Administration",
      "MIS / BAF / Computer Science - the 2,781 BD per year and their scholarship tiers are printed for those programmes only"),
     ("Bachelor in Political Science", r"\bpolitical\s+sciences?\b",
@@ -1568,7 +1631,7 @@ def programme_fee_lines(text):
                              f"{m.group(1)} BD, {m.group(2)} credit hours")
         # the Master in Law: the university-wide Master fees apply (Handbook
         # 5.2.2 registration fees; the fee table's note on Master summer terms)
-        if label == "Master in Law" and lines:
+        if label in ("Master in Law", "Master in Business Administration") and lines:
             for pattern in (r"BHD 250 registration fee for first and second semesters\.?",
                             r"BHD 125 registration fee for the summer semester\.?"):
                 m = re.search(pattern, handbook)
@@ -1971,7 +2034,8 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # same family: different programme, same subject area, overlapping course
 # titles ("Principles of Management" is BA101 in the Arabic-taught ones).
 _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track",
-                             "BA-Hons-Business-Managment", "PHD-in-Business-Administration")
+                             "BA-Hons-Business-Managment", "PHD-in-Business-Administration",
+                             "Master-in-Business-Administration")
 # The English-taught Bachelor in Accounting and Finance (ACF codes) and the
 # Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
@@ -2054,6 +2118,12 @@ _PROGRAM_FAMILIES = [
     (("human resources track", "human resource track", "hr track", "track in human resources",
       "human resources management track"),
      "Human-Resources-Track", _BUSINESS_FAMILY_PREFIXES, True),
+    # the MBA: specific (promote) - "Master in Business Administration" also
+    # says "business administration", the generic Bachelor entry below
+    (("master in business administration", "master of business administration", "master's in business administration",
+      "masters in business administration", "master's degree in business administration",
+      "master degree in business administration"),
+     "Master-in-Business-Administration", _BUSINESS_FAMILY_PREFIXES, True),
     (("business administration",),
      "Bachelor-of-Business-Administration", _BUSINESS_FAMILY_PREFIXES, False),
     # same shape again: Accounting and Finance is the specific match, plain
@@ -2282,6 +2352,16 @@ def retrieve(question, top_k=5):
         if len(distinct) >= top_k or len(semantic) < k or k >= top_k * 3:
             break
         k += top_k - len(distinct)
+    # A course title that belongs to courses in several programmes, narrowed
+    # to the named programme's ("Data Driven Decision Making in the Master in
+    # CS" = MCS625, not the MBA's BA603): drop semantic chunks printing the
+    # other programme's code - BA603's description, ranked last, still made
+    # the context and the answer said the course "is a Business
+    # Administration course, not a CS one".
+    excluded = codes_named_by_title(question, by_programme=False) - codes_named_by_title(question)
+    if excluded:
+        distinct = [c for c in distinct
+                    if not any(code.replace(" ", "") in c["text"].replace(" ", "") for code in excluded)]
     for chunk in distinct[:top_k]:
         if key(chunk) not in seen:
             seen.add(key(chunk))

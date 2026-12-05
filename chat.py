@@ -17,6 +17,7 @@ from retrieve import (
     CODE_PATTERN,
     described_codes,
     codes_named_by_title,
+    programmes_printing_code,
     undescribed_business_management_modules,
     undescribed_modules,
     programme_module_warning,
@@ -323,7 +324,10 @@ Administration", the "PhD in Accounting", the "PhD in Public Law" and the "PhD i
 Private Law" (3-year doctoral programmes, course codes like PBA701 / PAC713 / PPL741 / \
 PRL720; PRL701 is in both law PhDs). A PhD / doctorate / doctoral question is one of \
 these - never rewrite it as a Bachelor or the LLB. Never turn "public law" into \
-"private law" or the other way round; a PhD in law that names neither stays "PhD in law". Name the one the student means; if they don't say which, \
+"private law" or the other way round; a PhD in law that names neither stays "PhD in law". \
+"MBA" / a master's in business administration (ماجستير إدارة الأعمال) is the "Master in \
+Business Administration" (taught in Arabic, codes like BA602 / ACF611) - not the Bachelor \
+of Business Administration and not the PhD. Name the one the student means; if they don't say which, \
 keep "PhD" without guessing. Otherwise "Bachelor of Business Administration" means \
 the general programme.
 
@@ -715,6 +719,18 @@ def ask(question, client, history=None, current_topic=""):
     # Management's text - was left out on purpose: decided with Omar
     # 2026-12-04 to answer "not described").
     named = asked_codes or codes_named_by_title(retrieval_question)
+    # one title, courses in different programmes ("Data Driven Decision
+    # Making" = MCS625 in the Master in CS and BA603 in the MBA): asked
+    # without a programme, the answer covered MCS625 only
+    if not asked_codes and len(named) > 1:
+        owners = {code: sorted(programmes_printing_code(code)) for code in sorted(named)}
+        if len({tuple(v) for v in owners.values()}) > 1:
+            listing = "; ".join(f"{code} ({', '.join(p) or 'programme not identified'})" for code, p in owners.items())
+            user_message += (
+                f"\n\nNote: the course title in this question belongs to more than one course: {listing}. "
+                "If the student named a programme (in this question or earlier), answer for that programme's "
+                "course only. Otherwise cover each course, labelled with its code and programme."
+            )
     undescribed = sorted(code for code in named if code not in described_codes())
     if undescribed:
         user_message += (

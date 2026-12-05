@@ -149,7 +149,9 @@ def live(runs=3):
             answer = chat.ask(question, client)[0]
             ok = (not_described.search(answer) is not None
                   and not re.search(r"insurance|takaful|banking|تأمين|تكافل", answer, re.I)
-                  and not re.search(r"no such course|does not (?:include|offer|have) a course|لا يتضمن مقرر", answer, re.I))
+                  # "does not include a course DESCRIPTION" is the right answer
+                  and not re.search(r"no such course|does not (?:include|offer|have) a course(?! description)|لا يتضمن مقرر",
+                                    answer, re.I))
             check(ok, f"PPL704 not described: {question[:40]}... run {run + 1}")
             if not ok:
                 print("        answer was:", " ".join(answer.split()))

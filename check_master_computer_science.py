@@ -128,7 +128,11 @@ def live(runs=3):
     ask("How many courses is the Master in Computer Science?",
         lambda a: re.search(r"\b11\b|eleven", a, re.I) and re.search(r"\b10\b|\bten\b", a, re.I), "course count: 11 and 10")
     ask("How many courses do I take in the thesis option of the Master in Computer Science?",
-        lambda a: re.search(r"\b10\b|\bten\b", a, re.I) and not re.search(r"\b11\b|eleven", a, re.I), "thesis option: 10")
+        # 11 may be mentioned for the Applied Project option ("For comparison,
+        # the applied-project option requires eleven courses")
+        lambda a: re.search(r"\b10\b|\bten\b", a, re.I)
+        and not any(re.search(r"\b11\b|eleven", s, re.I) and not re.search(r"applied", s, re.I)
+                    for s in re.split(r"(?<=[.!?])\s+", a)), "thesis option: 10")
     ask("How much does the Master in Computer Science cost, including registration fees?",
         lambda a: all(x in re.sub(r"[\s, ]", "", a) for x in ("2595.6", "250")), "fees: 2,595.6 BD/year + 250 BD registration")
     ask("Are there scholarships for the Master in Computer Science?",

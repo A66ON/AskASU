@@ -368,6 +368,24 @@ SOURCE_TEXT_CORRECTIONS = {
         ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
         ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, applicant's, University's)"),
     ],
+    # Master in Business Administration (added 2026-12-05). Brochure page 2
+    # (text layer): the 3-column Career Paths list with wrapped items is
+    # interleaved; guillemet apostrophes / quotes.
+    "Master-in-Business-Administration-Brochure.pdf": [
+        ("1. Chief Executive Officer 5. Business Development 7. Innovation & Entrepreneurship\nManager Manager\n"
+         "2. Strategy Manager\n6. International Marketing 8. University Lecturer\n3. Business Consultant\nManager\n"
+         "4. Major Projects Manager\n",
+         "1. Chief Executive Officer\n2. Strategy Manager\n3. Business Consultant\n4. Major Projects Manager\n"
+         "5. Business Development Manager\n6. International Marketing Manager\n"
+         "7. Innovation & Entrepreneurship Manager\n8. University Lecturer\n",
+         "3-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
+        ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (master's, Bachelor's, University's)"),
+    ],
+    # Master in Business Administration course descriptions (OCR'd)
+    "Master-in-Business-Administration-Course-Descriptions.pdf": [
+        ("ECQ601 - Managerial Economics", "ECO601 - Managerial Economics", "OCR read the O of ECO as Q"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
@@ -561,6 +579,17 @@ TRANSCRIBED_PAGES = {
     "PhD-in-Private-Law-Study-Plan.pdf": {
         1: "data/transcriptions/PhD-in-Private-Law-Study-Plan-p1.txt",
         2: "data/transcriptions/PhD-in-Private-Law-Study-Plan-p2.txt"},
+    # Master in Business Administration (added 2026-12-05): the plan is one
+    # image-only page of 240 tiny images - OCR read it column by column. The
+    # brochure's page 1 has 205 "(cid:N)" tokens, and its OCR scrambled the
+    # sidebar, the programme boxes and a "General Statistics" panel into the
+    # text - transcribed from the rendered page instead. BA698 Thesis: the
+    # plan's ASU Credit column prints 3, but 36 credit hours (27 + 9) and its
+    # NQF credit 36 (x4, as on every other row) both give 9 - recorded as 9.
+    "Master-in-Business-Administration-Study-Plan.pdf": {
+        1: "data/transcriptions/Master-in-Business-Administration-Study-Plan-p1.txt"},
+    "Master-in-Business-Administration-Brochure.pdf": {
+        1: "data/transcriptions/Master-in-Business-Administration-Brochure-p1.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
