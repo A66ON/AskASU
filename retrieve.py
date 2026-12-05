@@ -723,6 +723,9 @@ _PROGRAM_LABEL_OVERRIDES = {
     "Master-in-International-Relations": "Master in International Relations",
     "Master-in-Commercial-Law": "Master in Commercial Law",
     "Master-of-Accounting-and-Finance": "Master of Accounting and Finance",
+    # Master in Political Science (added 2026-12-05): -1-2 brochure ("Master
+    # of Political Science"), -3 plan, -4-7 descriptions, -Fees website page
+    "Master-of-Political-Science": "Master in Political Science",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1310,6 +1313,22 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"^Elective: |Year 1, Semester 1:", re.M),
         "Master-in-International-Relations-Study-Plan",
     ),
+    # Master in Political Science: Career Paths / entry requirements (TOEFL
+    # 450 is requirement 9); the plan / elective pool for structure questions
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bpolitical\s+sciences?\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|admit|"
+                   r"requirements?|eligib\w*|apply|toefl|english|interview|recommendation)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements|TOEFL"),
+        "Master-of-Political-Science-1-2",
+    ),
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bpolitical\s+sciences?\b)"
+                   r"(?=.*\b(?:electives?|optional|choose|choice|courses?|study\s+plan|plan|tracks?|thesis|project|"
+                   r"semesters?|years?|credit)\b)", re.I),
+        re.compile(r"^Elective: |Year 1, Semester 1:", re.M),
+        "Master-of-Political-Science-3",
+    ),
     # Master of Accounting and Finance brochure: entry requirement 9 (TOEFL
     # 450) is a headingless chunk; Career Paths
     (
@@ -1611,7 +1630,14 @@ _PROGRAMME_FEES = [
     ("Bachelor of Business Administration", r"^(?!.*\b(?:master|mba)\b).*\bbusiness\s+administration\b",
      None, "Bachelor’s Degree in Business Administration",
      "MIS / BAF / Computer Science - the 2,781 BD per year and their scholarship tiers are printed for those programmes only"),
-    ("Bachelor in Political Science", r"\bpolitical\s+sciences?\b",
+    # Master in Political Science (added 2026-12-05): Handbook 5.1 "Master's
+    # Degree in Political Sciences" (= ADMIN-17) - a FALLBACK; its own Fees
+    # tab (_OWN_FEE_DOCUMENTS) replaces it
+    ("Master in Political Science", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+political\s+sciences?\b",
+     None, "Master’s Degree in Political Sciences",
+     "the Bachelor in Political Science (92.700 BD per credit hour, 135 credit hours)"),
+    # not a Master question ("Master in Political Science" contains it)
+    ("Bachelor in Political Science", r"^(?!.*\bmaster).*\bpolitical\s+sciences?\b",
      None, "Bachelor’s Degree in Political Sciences", "MIS / BAF / Computer Science - their 2,781 BD per year"),
     ("Bachelor in Interior Design", r"\binterior\s+design\b",
      None, "Bachelor’s Degree in Interior Design", "MIS / BAF / Computer Science - their 2,781 BD per year"),
@@ -1671,6 +1697,13 @@ _OWN_FEE_DOCUMENTS = [
      r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+accounting\s*(?:and|&)\s*finance\b",
      "Master-of-Accounting-and-Finance-Fees", "Master of Accounting and Finance - ", "Master of Accounting and Finance",
      "the Bachelor in Accounting and Finance (92.7 BD per credit hour, 2,781 BD per year, its 15% tier)"),
+    # the Master in Political Science's own Fees tab (20% / 10%; summer line
+    # cut off in the screenshot - the Master-wide note is attached)
+    ("Master in Political Science",
+     r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+political\s+sciences?\b",
+     "Master-of-Political-Science-Fees", "Master in Political Science - ", "Master in Political Science",
+     "the Bachelor in Political Science (92.700 BD per credit hour) or the Master in International Relations "
+     "(a different programme)"),
     # the MBA's own Fees tab: same as the Master in Law's
     ("Master in Business Administration",
      r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b",
@@ -1760,7 +1793,7 @@ def programme_fee_lines(text):
         # the Master in Law: the university-wide Master fees apply (Handbook
         # 5.2.2 registration fees; the fee table's note on Master summer terms)
         if label in ("Master in Law", "Master in Business Administration", "Master in Commercial Law",
-                     "Master of Accounting and Finance") and lines:
+                     "Master of Accounting and Finance", "Master in Political Science") and lines:
             for pattern in (r"BHD 250 registration fee for first and second semesters\.?",
                             r"BHD 125 registration fee for the summer semester\.?"):
                 m = re.search(pattern, handbook)
@@ -2160,6 +2193,17 @@ MASTER_LAW_SHARED_STATUS = {
     "MCL 620": {"Master in Law": "compulsory on the Private Law path only",
                 "Master in Commercial Law": "compulsory"},
 }
+# Codes the Master in Political Science and the Master in International
+# Relations share (same code, title and description - the College of
+# Administrative Sciences' common POL backbone, stored per programme) whose
+# STATUS or PLACEMENT differs; POL611 / POL641 (compulsory, Year 1 S1 in
+# both) and POL644-646 (electives in both) match. From both study plans.
+POLITICAL_MASTERS_SHARED_STATUS = {
+    "POL 643": {"Master in Political Science": "compulsory (Year 2, First Semester)",
+                "Master in International Relations": "an elective (one of its 7 elective courses)"},
+    "POL 642": {"Master in Political Science": "compulsory in Year 1, Second Semester",
+                "Master in International Relations": "compulsory in Year 2, First Semester"},
+}
 # The design family: Interior Design and Graphic Design come from the same
 # college, with near-identical brochure wording (identical entry
 # requirements) and even shared courses (IND 4053, IND 2097, ADE 1091/1110).
@@ -2192,6 +2236,12 @@ _ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting
 # The PhD in Public Law shares no codes with them (PPL / PRL), but uses the
 # same brochure / plan template ("12 Courses + Dissertation", "Preparatory
 # Course for Doctoral Dissertation"), so it is in the family too.
+# The two College of Administrative Sciences Masters share their POL6xx
+# backbone (POL611, POL641-646: same codes, titles and description text) -
+# naming one must push the other's copies back; the Bachelor in Political
+# Science is the same department.
+_POLITICAL_FAMILY_PREFIXES = ("Master-in-International-Relations", "Master-of-Political-Science",
+                              "Bachelor-of-Political-Science")
 _PHD_FAMILY_PREFIXES = ("PHD-in-Business-Administration", "PhD-in-Accounting", "PhD-in-Public-Law",
                         "PhD-in-Private-Law")
 
@@ -2267,7 +2317,13 @@ _PROGRAM_FAMILIES = [
     (("master in international relations", "master of international relations", "master's in international relations",
       "masters in international relations", "master's degree in international relations",
       "master degree in international relations"),
-     "Master-in-International-Relations", ("Master-in-International-Relations", "Bachelor-of-Political-Science"), True),
+     "Master-in-International-Relations", _POLITICAL_FAMILY_PREFIXES, True),
+    # Master in Political Science (added 2026-12-05): shares POL611 and
+    # POL641-646 with the Master in International Relations
+    (("master in political science", "master of political science", "master's in political science",
+      "masters in political science", "master's degree in political science", "master degree in political science",
+      "master in political sciences", "master of political sciences"),
+     "Master-of-Political-Science", _POLITICAL_FAMILY_PREFIXES, True),
     # not "human resource(s)" alone: BA231 Human Resources Management is a
     # course in all three business programmes, and most HR-track course
     # names contain the phrase

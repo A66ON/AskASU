@@ -121,7 +121,7 @@ def live(runs=3):
     ask("Can I exit the Master in Business Analytics early with a certificate?",
         lambda a: re.search(r"Postgraduate Certificate|PGCert", a, re.I) and re.search(r"\b12\b|twelve", a, re.I),
         "PGCert early exit after 12 credit hours")
-    ask("What is MABA607?", lambda a: re.search(r"big data", a, re.I), "MABA607 -> Big Data Analytics and Applications")
+    ask("What is MABA607?", lambda a: re.search(r"big\s+data", a, re.I), "MABA607 -> Big Data Analytics and Applications")
     ask("How much does the Master in Business Analytics cost?",
         lambda a: all(x in re.sub(r"[\s, ]", "", a) for x in ("2595.6", "250"))
         and re.search(r"\b20\s?%", a) and re.search(r"\b10\s?%", a) and not re.search(r"2[,\s]?781|92\.7", a),

@@ -187,6 +187,11 @@ programme("Master in Commercial Law", "confirmed", None, "Master’s Degree in C
 programme("Master of Accounting and Finance", "confirmed", None, "Master’s Degree in Accounting and Finance Sciences",
           "Master in Accounting and Finance Sciences", "Master-of-Accounting-and-Finance", ["144.2", "2595.6"],
           forbidden=["2781"], fee_doc="Master-of-Accounting-and-Finance-Fees")
+# Master in Political Science (added 2026-12-05): its own Fees tab (20% / 10%);
+# must not get the Bachelor in Political Science's 92.7 BD
+programme("Master in Political Science", "confirmed", None, "Master’s Degree in Political Sciences",
+          "Master in Political Science", "Master-of-Political-Science", ["144.2", "2595.6"],
+          forbidden=["92.7"], fee_doc="Master-of-Political-Science-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])

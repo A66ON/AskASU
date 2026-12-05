@@ -19,6 +19,7 @@ from retrieve import (
     codes_named_by_title,
     programmes_printing_code,
     MASTER_LAW_SHARED_STATUS,
+    POLITICAL_MASTERS_SHARED_STATUS,
     undescribed_business_management_modules,
     undescribed_modules,
     programme_module_warning,
@@ -334,7 +335,10 @@ English) is a different master's: its course codes start with MBA (MBA601-MBA612
 business analytics is NOT the Bachelor of Business Administration's Business Analytics track. \
 A master's in international relations (ماجستير العلاقات الدولية) is the "Master in \
 International Relations" (taught in Arabic, codes like POL611 / INT611) - not the \
-Bachelor in Political Science. Name the one the student means; if they don't say which, \
+Bachelor in Political Science. A master's in political science (ماجستير العلوم السياسية) \
+is the "Master in Political Science" (taught in Arabic, codes POL611-POL699) - a different \
+programme from both the Master in International Relations and the Bachelor in Political \
+Science. Name the one the student means; if they don't say which, \
 keep "PhD" without guessing. Otherwise "Bachelor of Business Administration" means \
 the general programme.
 
@@ -891,6 +895,19 @@ def ask(question, client, history=None, current_topic=""):
                 f"\n\nNote: {code} is a course of both the Master in Law and the Master in Commercial Law (same "
                 f"code and title) with a different status: {parts}. If the student named one of these "
                 "programmes, answer for that programme; otherwise give its status in each."
+            )
+    # Codes shared by the Master in Political Science and the Master in
+    # International Relations with a different status / semester in each
+    # (POL643, POL642)
+    for code in sorted(asked_codes | named):
+        if code in POLITICAL_MASTERS_SHARED_STATUS:
+            parts = "; ".join(f"{status} in the {prog}"
+                              for prog, status in POLITICAL_MASTERS_SHARED_STATUS[code].items())
+            user_message += (
+                f"\n\nNote: {code} is a course of both the Master in Political Science and the Master in "
+                f"International Relations (same code, title and description) with a different status or semester: "
+                f"{parts}. If the student named one of these programmes, answer for that programme; otherwise "
+                "give it for each."
             )
     # (the Civil Engineering (Bridging) brochure's "26 Courses" matches its plan
     # - 23 modules + 3 HEC courses - so it gets no note)

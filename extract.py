@@ -491,6 +491,25 @@ SOURCE_TEXT_CORRECTIONS = {
         ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
         ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, master's, University's)"),
     ],
+    # Master in Political Science brochure page 2 (text layer): 3-column
+    # Career Paths list (9 items - the live site shows a 10th, "Electoral
+    # Campaign Manager", that is NOT in this PDF and is not added); guillemet
+    # apostrophes / quotes
+    "Master-of-Political-Science-1-2.pdf": [
+        ("1. Political Consultant 4. Parliamentary Consultant 7. University Lecturer\n"
+         "2. Public Policy Analyst 5. International Relations 8. Diplomat\nConsultant\n"
+         "3. Strategic Researcher 9. News Analyst\n6. Security & Political Analyst\n",
+         "1. Political Consultant\n2. Public Policy Analyst\n3. Strategic Researcher\n4. Parliamentary Consultant\n"
+         "5. International Relations Consultant\n6. Security & Political Analyst\n7. University Lecturer\n"
+         "8. Diplomat\n9. News Analyst\n",
+         "3-column list with a wrapped item read across the columns; rewritten in order as the page shows it"),
+        ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, master's, University's)"),
+    ],
+    # Master in Political Science course descriptions: one OCR slip
+    "Master-of-Political-Science-4-7.pdf": [
+        ("challenges posed by modemnity", "challenges posed by modernity", "OCR read 'rn' as 'mn'"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
@@ -726,6 +745,15 @@ TRANSCRIBED_PAGES = {
         1: "data/transcriptions/Master-of-Accounting-and-Finance-3-p1.txt"},
     "Master-of-Accounting-and-Finance-1-2.pdf": {
         1: "data/transcriptions/Master-of-Accounting-and-Finance-1-2-p1.txt"},
+    # Master in Political Science (added 2026-12-05): one image-only plan page
+    # (167 images; ASU's ENG_Plan-Master-in-Political-Science.pdf export has
+    # a text layer with the same content - used to check this transcription,
+    # not ingested); brochure page 1's sidebar and 2-rate statistics panel
+    # are interleaved into the programme boxes and Aims
+    "Master-of-Political-Science-3.pdf": {
+        1: "data/transcriptions/Master-of-Political-Science-3-p1.txt"},
+    "Master-of-Political-Science-1-2.pdf": {
+        1: "data/transcriptions/Master-of-Political-Science-1-2-p1.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
@@ -1009,6 +1037,10 @@ STANDALONE_TRANSCRIPTIONS = {
     # 2026-12-05): Master CS's structure (20% / 10%); summer line cut off
     "Master-of-Accounting-and-Finance-Fees-ASU-Website.txt":
         "data/transcriptions/Master-of-Accounting-and-Finance-Fees-ASU-Website.txt",
+    # the Master in Political Science's Fees tab (screenshot, 2026-12-05):
+    # Master CS's structure (20% / 10%); summer line cut off
+    "Master-of-Political-Science-Fees-ASU-Website.txt":
+        "data/transcriptions/Master-of-Political-Science-Fees-ASU-Website.txt",
 }
 
 
