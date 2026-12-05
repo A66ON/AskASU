@@ -520,6 +520,14 @@ SOURCE_TEXT_CORRECTIONS = {
         ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
         ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, master's, University's)"),
     ],
+    # Student Handbook p.32, 4.4.2 Grade Classification: the last Bachelor row
+    # is two overlapping text runs ("Below 50%" over "59% - 50%") that the text
+    # layer interleaves; rewritten as the page shows it (2026-12-05
+    # evaluation, Q5 - the grading-scale answer)
+    "Student-Handbook_English-Corrected.pdf": [
+        ("B5e9lo –w 5 500%% Fail F", "Below 50% Fail F",
+         "two overlapping text runs interleaved by the text layer; rewritten as the page shows it"),
+    ],
     # Master in Human Resources Management course descriptions: the one
     # heading written with an en dash (the glossary reads "CODE - Title")
     "Master-in-Human-Resources-Management-4-7.pdf": [

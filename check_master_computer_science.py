@@ -141,7 +141,9 @@ def live(runs=3):
     ask("What are the summer fees for the Master in Computer Science?",
         lambda a: all(x in a for x in ("144.2", "125")) and re.search(r"\b6\b|six", a), "summer: 144.2 BD, max 6 hours, 125 BD")
     ask("What career paths does the Master in Computer Science lead to?",
-        lambda a: all(norm(c) in norm(a) for c in CAREERS), "careers: the brochure's 10")
+        # (the model sometimes spells out the brochure's "Research Scientist in CS")
+        lambda a: all(norm(c) in norm(a).replace("in computer science", "in cs") for c in CAREERS),
+        "careers: the brochure's 10")
     ask("What are the entry requirements for the Master in Computer Science?",
         lambda a: "500" in a and re.search(r"interview", a, re.I), "entry: TOEFL 500 + interview")
 

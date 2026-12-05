@@ -106,13 +106,15 @@ def live(runs=3):
         lambda a: all(c in re.sub(r"\s", "", a) for c in ("BA602", "MAF603", "MAF631", "MAF653", "MAF691")),
         "compulsory: version A in full, version B's MAF691 mentioned")
     ask("What is Research Methods in the Master of Accounting and Finance?",
-        lambda a: "MAF691" in a.replace(" ", "") and re.search(r"not (?:been )?(?:described|confirmed|included|provided)", a, re.I),
+        lambda a: "MAF691" in re.sub(r"\s", "", a) and re.search(r"not (?:been )?(?:described|confirmed|included|provided)", a, re.I),
         "research course: BA602 not described, MAF691 possibly intended (unconfirmed)")
     ask("Which electives can I choose in the Master of Accounting and Finance?",
         lambda a: sum(t.lower() in " ".join(a.split()).lower() for t in ELECTIVE_TITLES) >= 6
         and not re.search(r"Economics of Development|Corporate Governance|Financial Modelling", a, re.I),
         "electives: the real titles, none invented")
-    ask("What is MAF697?", lambda a: re.search(r"not (?:been )?(?:described|included|provided|detailed)|no (?:course )?description", a, re.I),
+    ask("What is MAF697?", lambda a: re.search(r"not (?:been )?(?:described|included|provided|detailed)|no (?:course )?description|"
+                                               r"do(?:es)? not (?:provide|include|contain|give) (?:a |any )?(?:detailed )?"
+                                               r"(?:course )?description", a, re.I),
         "MAF697 Applied Project: not described")
     ask("How much does the Master of Accounting and Finance cost?",
         lambda a: all(x in re.sub(r"[\s, ]", "", a) for x in ("2595.6", "250"))

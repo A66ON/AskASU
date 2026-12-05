@@ -708,6 +708,13 @@ _PROGRAM_LABEL_OVERRIDES = {
     # the LLB's -Brochure / -Study-Plan / -Descriptors files (which replaced
     # the single LLB-Hons-Law-.pdf) keep that file's label
     "LLB-Hons-Law": "LLB Hons Law",
+    # the brochure is "-1-2-1": the generic rule strips only "2-1" and gave
+    # "Bachelor in Law AR 1" - a different "programme" from its own -3-4 /
+    # -5-13 files, so _demote_other_programmes pushed the Bachelor in Law's
+    # entry requirements out of every Bachelor in Law question and the bot
+    # answered with the LLB's 60% + IELTS 4.5 (2026-12-05 evaluation, Q3 -
+    # the failure the programme-family rerank had fixed, undone by the label)
+    "Bachelor-in-Law-AR": "Bachelor in Law AR",
     # -Brochure / -Study-Plan; "Managment" [sic] is ASU's own filename spelling
     "BA-Hons-Business-Managment": "BA Hons Business Management",
     "BEng-Hons-Civil-Engineering": "BEng Hons Civil Engineering",
@@ -2513,7 +2520,7 @@ def semantic_matches(question, top_k=5):
     embeddings, metadata = get_vector_store()
     model = get_model()
 
-    query_vec = np.array(list(model.embed([question]))[0], dtype=np.float32)
+    query_vec = np.array(list(model.embed([expand_query(question)]))[0], dtype=np.float32)
     norm = np.linalg.norm(query_vec)
     if norm > 0:
         query_vec = query_vec / norm
@@ -2526,7 +2533,26 @@ def semantic_matches(question, top_k=5):
     # the wrong program - reranking only the already-truncated top_k would have
     # nothing to fall back on.
     pool_size = min(len(scores), max(top_k * 3, 15))
-    pool_idx = np.argsort(-scores)[:pool_size]
+    order = np.argsort(-scores)
+    pool_idx = list(order[:pool_size])
+    # The named programme's own chunks join the pool even when they rank
+    # below it. With 125 documents, other programmes' look-alike pages fill
+    # the global top 15: asked "What are the two specialisation tracks in the
+    # Master in Computer Science...", the HRM / MAF / MBA plan transcriptions
+    # (all "Thesis track ... credit hours" templates) took every slot and no
+    # Master CS chunk was in the pool for _demote_other_programmes to keep -
+    # the bot answered "not in the material" (2026-12-05 evaluation, Q4).
+    # Not for fee questions: their answers come from fee documents (university-
+    # wide or the programme's own fee page) and chat.ask()'s fee notes. In a
+    # promoted family every added own chunk goes ahead of the university-wide
+    # documents - "Which is cheaper, the PhD in Accounting or the PhD in Public
+    # Law?" lost the PhD fee transcription to course descriptions and named
+    # the dearer one as cheaper (4 of 4).
+    named = set() if FEE_QUESTION.search(question) else named_programmes_in(question)
+    if named:
+        in_pool = set(pool_idx)
+        own = [i for i in order if _program_label(metadata[i]["source"]) in named]
+        pool_idx += [i for i in own[:pool_size] if i not in in_pool]
 
     pool = [
         {
@@ -2541,7 +2567,59 @@ def semantic_matches(question, top_k=5):
     detected_prefix = _detect_program_prefix(question)
     pool = _rerank_by_program(pool, detected_prefix)
     pool = _demote_other_programmes(pool, question)
+    # ...and some of them always reach the context: University-wide pages
+    # (Handbook admission / fee sections) out-score a programme's brochure on
+    # most questions, and kept stay-in-place in _demote_other_programmes, so
+    # BAF's own entry requirements (5% cap) never got in and the answer used
+    # the Handbook's Master's-admission "50%" (Q2). Up to
+    # _RESERVED_OWN_SLOTS of the top_k slots go to the named programme's
+    # best chunks; the rest keep the pool's order.
+    if named:
+        own = [c for c in pool if _program_label(c["source"]) in named][:_RESERVED_OWN_SLOTS]
+        reserved = {id(c) for c in own}
+        others = [c for c in pool if id(c) not in reserved][:max(top_k - len(own), 0)]
+        keep = reserved | {id(c) for c in others}
+        return [c for c in pool if id(c) in keep]
     return pool[:top_k]
+
+
+_RESERVED_OWN_SLOTS = 3
+
+
+def named_programmes_in(question):
+    """Programme labels the question names - by name (the family keywords,
+    every word of a programme's plan label) or by a module code that belongs
+    to one programme. Empty if it names none."""
+    named = {_program_label(source) for source in get_semester_plan_for_text(question)} | \
+        named_programme_labels(question)
+    owners = programmes_of_asu_codes(question)
+    if len(owners) == 1:
+        named |= {_program_label(next(iter(owners)))}
+    return named
+
+
+# Query expansion: the student's words for a few policy topics don't occur in
+# the document that answers them, so the question's embedding never gets
+# near it. "What is the grading scale ... what percentage is an A?" - the
+# Handbook calls it "Grade Classification" and prints a table ("100% - 90%
+# Excellent A"); its chunk (mostly about semester postponement) ranked below
+# 15 brochure pages and the bot said it wasn't documented (Q5). The matching
+# document wording is appended to the text that is EMBEDDED (only - the
+# question itself is unchanged everywhere else).
+_QUERY_EXPANSIONS = [
+    (re.compile(r"\bgrading\b|\bgrade\s+(?:scale|system|classification|boundar\w*|bands?)\b|\bletter\s+grades?\b"
+                r"|\bwhat\s+(?:percentage|percent|mark|score)s?\s+(?:is|are|counts?\s+as|gets?|means?)\s+(?:an?\s+)?"
+                r"[A-F]\b|\b(?:an?|the)\s+[A-F]\s+grade\b", re.I),
+     "Grades and Accumulative Average (GPA). Grade Classification: 100% - 90% Excellent A, 89% - 80% Very Good B, "
+     "79% - 70% Good C, 69% - 60% Pass D, Fail F."),
+    # British "specialisation" vs the brochures' "specialized tracks"
+    (re.compile(r"\bspeciali[sz](?:ation|ations|ed|e)\b", re.I), "specialized tracks; specialization"),
+]
+
+
+def expand_query(question):
+    extra = [text for pattern, text in _QUERY_EXPANSIONS if pattern.search(question)]
+    return question + ("\n" + "\n".join(extra) if extra else "")
 
 
 # University-wide documents: never demoted for being "another programme's".
@@ -2611,7 +2689,7 @@ def retrieve(question, top_k=5):
     detected = _detect_program_prefix(question)
     if detected and detected[2]:
         exact = _rerank_by_program(exact, detected)
-    keyword_guaranteed = keyword_guaranteed_matches(question)
+    keyword_guaranteed = keyword_guaranteed_matches(question) + section_guaranteed_matches(question)
 
     # De-duplicated by (programme, text), not (file, text): the Master in Law's
     # "-4-8" (ASU's "Study Plan" link) and "-Course-Descriptions" files are the
@@ -2659,4 +2737,107 @@ def retrieve(question, top_k=5):
             seen.add(key(chunk))
             combined.append({**chunk, "match_type": "semantic"})
 
-    return combined
+    return [_stitch_neighbours(chunk) for chunk in combined]
+
+
+# A programme's entry requirements / career list, for any named programme
+# (generalises the per-programme rules in _KEYWORD_GUARANTEED_PHRASES, which
+# were added one programme at a time): the 2026-12-05 evaluation found the
+# Bachelor in Accounting and Finance's admission cap (Q2), the Bachelor in
+# Law's entry requirements (Q3) and BAF's career list (Q8) missing from the
+# context although the programme was correctly detected - its brochure page
+# simply didn't score into the semantic top 5.
+_SECTION_GUARANTEES = [
+    (re.compile(r"\b(?:entry|admission|admissions|admit\w*|eligib\w*|apply|applying|applicants?|ielts|toefl|"
+                r"enrol\w*\s+requirements?)\b", re.I),
+     re.compile(r"(?m)^(?:Entry|Admission|Admissions)\s+Requirements\b")),
+    (re.compile(r"\b(?:careers?|jobs?|employment|professions?|occupations?)\b", re.I),
+     re.compile(r"(?m)^Career\s+Paths?\b")),
+]
+
+
+def section_guaranteed_matches(question):
+    """Chunks of the programme(s) the question names that hold the section it
+    asks about (entry requirements, career paths)."""
+    named = named_programmes_in(question)
+    if not named:
+        return []
+    out = []
+    for trigger, heading in _SECTION_GUARANTEES:
+        if trigger.search(question):
+            out += [c for c in load_all_chunks()
+                    if not c["source"].startswith(_GENERAL_DOCUMENT_PREFIXES)
+                    and _program_label(c["source"]) in named and heading.search(c["text"])]
+    return out
+
+
+# Chunk boundaries cut lists away from their headings. The Handbook's
+# internship rule "7.10.1 Eligibility Requirements / 1. Students must have
+# completed 90 credit hours" ends one chunk; the retrieved chunk began
+# "plan. 3. Students at risk ..." - the model filled the gap with two
+# programmes' course rows (Q1). The Handbook's MASTER admission list ("...
+# does not exceed 50% of the total number of students") began mid-list with
+# no "Master's" heading, so it read as a general rule (Q2). The CS Bridging
+# brochure's last entry requirement ("must have obtained an IELTS score of
+# 5.0 ...") is a 272-character chunk of its own that was never retrieved (Q7).
+# So a retrieved chunk that starts mid-sentence gets the previous chunk's
+# text from its last heading, and one whose sentence runs on into the next
+# chunk gets that continuation. (Fixing this in build_chunks.py would change
+# almost every chunk - see CLAUDE.md.)
+_HEADING_LINE = re.compile(r"(?m)^(?:\d+(?:\.\d+)+\.?[ \t]+[A-Z][^\n]{2,80}|[A-Z][A-Za-z’'&/(),\- ]{2,60}:?)$")
+_STITCH_BEFORE_MAX, _STITCH_AFTER_MAX = 900, 600
+_chunk_index_cache = None
+
+
+def _chunk_neighbours():
+    global _chunk_index_cache
+    if _chunk_index_cache is None:
+        chunks = load_all_chunks()
+        _chunk_index_cache = {(c["source"], c["page"], c["text"]): i for i, c in enumerate(chunks)}
+    return _chunk_index_cache
+
+
+def _continues(prev, chunk):
+    """True when `chunk` carries on from `prev` without a break: build_chunks
+    cut a too-long paragraph at a space (no overlap - the case _rejoin_chunks
+    rejoins with a space), or the chunk opens mid-sentence. The Handbook's
+    grade table was cut mid-row - "... 59% - 50% Poor E / Below 50%" | "Fail F
+    / The following table ... Master's Programme" - so the Master's half
+    reached the model without the Bachelor's half (Q5)."""
+    if not prev or not chunk or prev["source"] != chunk["source"]:
+        return False
+    text = chunk["text"]
+    if prev["page"] == chunk["page"]:
+        tail = prev["text"][-_CHUNK_OVERLAP:].lstrip()
+        if not (tail and text.startswith(tail)):
+            return True  # cut inside a paragraph
+        # a paragraph boundary: the chunk opens with the previous chunk's
+        # overlap tail (itself mid-sentence) - look past it
+        text = text[len(tail):]
+    return text.lstrip()[:1].islower()
+
+
+def _stitch_neighbours(chunk):
+    chunks = load_all_chunks()
+    i = _chunk_neighbours().get((chunk["source"], chunk["page"], chunk["text"]))
+    if i is None:
+        return chunk
+    text = chunk["text"]
+    before = after = ""
+    prev = chunks[i - 1] if i > 0 else None
+    if _continues(prev, chunk):
+        tail = prev["text"][-_CHUNK_OVERLAP:].lstrip()
+        if tail and text.startswith(tail):
+            text = text[len(tail):].lstrip()
+        window = prev["text"][-_STITCH_BEFORE_MAX:]
+        headings = list(_HEADING_LINE.finditer(window))
+        start = headings[-1].start() if headings else window.find("\n") + 1
+        before = window[start:].rstrip() + "\n"
+    nxt = chunks[i + 1] if i + 1 < len(chunks) else None
+    if _continues(chunk, nxt):
+        cont = nxt["text"][:_STITCH_AFTER_MAX]
+        heading = _HEADING_LINE.search(cont)
+        after = " " + (cont[:heading.start()] if heading else cont).rstrip()
+    if not (before or after):
+        return chunk
+    return {**chunk, "text": before + text + after}

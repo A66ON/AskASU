@@ -96,7 +96,7 @@ def live(runs=3):
                 print("        answer was:", " ".join(answer.split()))
 
     ask("What is HR697?",
-        lambda a: re.search(r"not (?:been )?(?:described|included|provided|detailed)|no (?:course )?description|"
+        lambda a: re.search(r"not (?:been )?(?:described|included|provided|detailed)|no (?:detailed )?(?:course )?description|"
                             r"do(?:es)? not (?:provide|include|contain|give) (?:a |any )?(?:detailed )?(?:course )?description", a, re.I),
         "HR697 Applied Project: not described")
     ask("How much does the Master in Human Resources Management cost?",

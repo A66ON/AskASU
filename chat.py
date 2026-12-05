@@ -37,7 +37,15 @@ from retrieve import (
     get_relevant_semester_plan,
     get_semester_plan_for_text,
     build_code_glossary,
+    named_programmes_in,
+    _program_label as program_label,
+    _GENERAL_DOCUMENT_PREFIXES as GENERAL_DOCUMENT_PREFIXES,
 )
+
+# a question about what a student must complete before / to take a course
+_REQUIREMENT_QUESTION = re.compile(
+    r"\b(?:prerequisites?|pre-requisites?|credit\s+hours?|before\s+(?:registering|taking|enrolling|starting)|"
+    r"eligib\w*|graduation\s+project|capstone|thesis|internship|field\s+training|applied\s+project)\b", re.I)
 
 MODEL = "openai/gpt-oss-20b"  # Llama 3.1 8B wasn't available on this API key's
 # account; run list_models.py to re-check what your key has access to if
@@ -82,6 +90,18 @@ ASU's programs that the context genuinely doesn't cover.
 or policies): only use information found in the provided context below. Do not use \
 outside knowledge, and if the context doesn't contain the answer, say so clearly \
 instead of guessing.
+- Out of scope, whatever the context contains: (1) a specific student's own records or \
+accounts - their GPA, marks, attendance, registration status, timetable or balance; \
+(2) how to use or find things in ASU's online systems - Moodle / the LMS (assignments, \
+course materials, grades, announcements, submissions), student email, the student \
+portal - and SIS beyond the registration rules stated in these instructions. AskASU has \
+no access to these systems and no documents describing them. Say so in one or two \
+sentences and point the student to the right place: the course instructor or the \
+course's own Moodle page for course content, ASU's IT helpdesk for access problems, the \
+Directorate of Admissions and Registration for their records. Never describe menus, tabs, \
+sections or steps inside these systems from general knowledge - even when the question \
+names a real course; you may give that course's code and title from the context, nothing \
+about where its material sits in Moodle.
 - Whenever you mention a course, give both its course code AND its course title \
 (e.g. "CSC 437 (Cloud Computing)"), not the code alone. A "Course code reference" \
 list may be included below the context specifically to give you titles for codes \
@@ -616,6 +636,89 @@ def _fix_invented_amounts(answer, messages, user_message, client):
     return answer
 
 
+# Course codes and credit-hour figures, checked the same way as BD amounts
+# (2026-12-05 evaluation, Q1): a figure the answer states must be in the
+# context the model saw. Only codes with a real course prefix count ("YEAR
+# 2025" also matches CODE_PATTERN).
+_CREDIT_HOURS = re.compile(r"(\d+(?:\.\d+)?)\s*(?:-\s*)?(?:credit[\s-]+hours?|credit\s+hrs?|CH\b|cr\.?\s*h\b)", re.I)
+_course_prefixes_cache = None
+
+
+def _course_prefixes():
+    global _course_prefixes_cache
+    if _course_prefixes_cache is None:
+        _course_prefixes_cache = {code.split()[0] for code in build_code_glossary()}
+    return _course_prefixes_cache
+
+
+def _invented_codes_and_hours(answer, user_message):
+    answer = answer.translate(_ARABIC_DIGITS)
+    known_codes = {m.group(1) + m.group(2) for m in CODE_PATTERN.finditer(user_message.upper())}
+    codes = sorted({f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(answer.upper())
+                    if m.group(1) in _course_prefixes() and m.group(1) + m.group(2) not in known_codes})
+    known_numbers = {_normalise_number(n) for n in re.findall(r"\d[\d,  ]*(?:\.\d+)?", user_message)}
+    hours = sorted({_normalise_number(m.group(1)) for m in _CREDIT_HOURS.finditer(answer)}
+                   - known_numbers)
+    return codes, hours
+
+
+def _fix_invented_codes_and_hours(answer, messages, user_message, client):
+    """Regenerate once if the answer names a course code, or states a number of
+    credit hours, that the context never gives - the BD-amount check
+    (_fix_invented_amounts) extended to the other figures a student acts on.
+
+    (It would not have caught the evaluation's Q1 by itself - BA698 and its
+    "21 Credit Hours" WERE in the context, as the MBA's Thesis; that was a
+    mis-attribution, handled by the programme note in ask(). It catches the
+    other half of the risk: a code or credit-hour figure with no source.)"""
+    codes, hours = _invented_codes_and_hours(answer, user_message)
+    if not (codes or hours):
+        return answer
+    invented = codes + [f"{h} credit hours" for h in hours]
+    print(f"[AskASU] answer states {invented}, not in the documents - regenerating", flush=True)
+    retry = messages + [
+        {"role": "assistant", "content": answer},
+        {"role": "user", "content": (
+            f"Your answer states {', '.join(invented)}, which does not appear in the documents. Rewrite the "
+            "same answer, in the same language, using only course codes and credit-hour figures that are "
+            "written in the context. If the context doesn't give the figure, say it isn't specified. Give only "
+            "the corrected answer."
+        )},
+    ]
+    corrected = _complete(client, retry, temperature=0.2, reasoning_effort="low")
+    if corrected and sum(map(len, _invented_codes_and_hours(corrected, user_message))) < len(invented):
+        return corrected
+    return answer
+
+
+def _arabic_share(text):
+    letters = [ch for ch in text if ch.isalpha()]
+    return sum(1 for ch in letters if ARABIC_CHARS.match(ch)) / len(letters) if letters else 0.0
+
+
+def _fix_answer_language(answer, messages, question, client):
+    """Regenerate once if the answer is in the other language from the
+    question. The prompt says to reply in the question's language, but "What
+    are the entry requirements for the Arabic-taught Bachelor in Law
+    programme...?" came back in Arabic (1 of 2, 2026-12-05 evaluation
+    re-run) - the word "Arabic" in an English question. Deterministic, like
+    the country check."""
+    asked_arabic = bool(ARABIC_CHARS.search(question))
+    share = _arabic_share(answer)
+    if (asked_arabic and share >= 0.3) or (not asked_arabic and share < 0.3):
+        return answer
+    language = "Arabic" if asked_arabic else "English"
+    print(f"[AskASU] answer is not in {language} - regenerating", flush=True)
+    retry = messages + [
+        {"role": "assistant", "content": answer},
+        {"role": "user", "content": f"The student asked in {language}. Give the same answer in {language} only."},
+    ]
+    corrected = _complete(client, retry, temperature=0.2, reasoning_effort="low")
+    if corrected and (_arabic_share(corrected) >= 0.3) == asked_arabic:
+        return corrected
+    return answer
+
+
 def _fix_foreign_countries(answer, messages, user_message, client):
     """Regenerate once if the answer names a country the documents never
     mention.
@@ -720,7 +823,36 @@ def ask(question, client, history=None, current_topic=""):
     # version - or a blend - in 5 of 5 runs, because most of the retrieved
     # text came from the other programme.
     asked_codes = {f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(retrieval_question.upper())}
-    differing = {code: prereqs[code] for code in sorted(asked_codes) if prereqs.get(code, "").startswith("DIFFERS BY PROGRAMME")}
+    # A course-requirement question that names no programme (2026-12-05
+    # evaluation, Q1: "How many credit hours must a student complete before
+    # registering for the internship or graduation project?"). The answer
+    # stitched two programmes' rows into one general rule - "graduation
+    # project (BA698) at least 21 CH": BA698 is the MBA's Master's Thesis.
+    # Each piece of context carries its document name, but that wasn't
+    # enough; the programmes are now named next to the question.
+    if not named_programmes_in(search_query) and _REQUIREMENT_QUESTION.search(retrieval_question):
+        by_programme = {}
+        for c in chunks[:MAX_CONTEXT_CHUNKS]:
+            if c["source"].startswith(GENERAL_DOCUMENT_PREFIXES):
+                continue
+            codes = [f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(c["text"].upper())
+                     if m.group(1) in _course_prefixes()]
+            if codes:
+                found = by_programme.setdefault(program_label(c["source"]), [])
+                found += [code for code in codes if code not in found]
+        if by_programme:
+            listing = "; ".join(f"{prog} ({', '.join(codes[:4])}{', ...' if len(codes) > 4 else ''})"
+                                for prog, codes in sorted(by_programme.items()))
+            user_message += (
+                "\n\nNote: the question does not name a programme. The Student Handbook's rules apply to every "
+                f"programme, but the course rows in the context belong to particular programmes: {listing}. "
+                "Give the university-wide rule where the context states one. Anything taken from one "
+                "programme's course row must be given as THAT programme's (name it) - never as a general rule - "
+                "and never present a Master's or PhD course (a Thesis, an Applied Project) as a Bachelor's "
+                "graduation project. If the answer depends on the programme and no university-wide rule is "
+                "given, say so and ask which programme the student is in."
+            )
+    differing ={code: prereqs[code] for code in sorted(asked_codes) if prereqs.get(code, "").startswith("DIFFERS BY PROGRAMME")}
     if differing:
         lines = "\n".join(f"- {code}: {value[len('DIFFERS BY PROGRAMME - '):]}" for code, value in differing.items())
         user_message += (
@@ -792,6 +924,24 @@ def ask(question, client, history=None, current_topic=""):
             "brochure's '11 Courses' is the Applied Project count. If the student names an option, give that "
             "option's count; otherwise give both. In Year 2 Semester 2, 'MCS691 + Pass 75% of the study plan "
             "courses' is the prerequisite of MCS698 / MCS699, not a course."
+        )
+    # Master in Computer Science: "track" means two different things. The
+    # brochure's "specialized tracks" are Artificial Intelligence and Cyber
+    # Security; the study plan's two OPTIONS are Applied Project / Thesis.
+    # Asked "What are the two specialisation tracks ... and how many credit
+    # hours is each?", one answer gave only AI / Cyber (36 h total), the
+    # evaluation expected the options (6 / 9 h) - both are right, and the
+    # documents give no per-track credit split (2026-12-05 evaluation, Q4).
+    if re.search(r"\bmaster", search_query, re.I) and re.search(r"\bcomputer\s+science\b", search_query, re.I) \
+            and re.search(r"\b(?:tracks?|speciali[sz]\w*|options?|thesis|applied\s+project|streams?)\b",
+                          search_query, re.I):
+        user_message += (
+            "\n\nNote: for the Master in Computer Science, 'track' can mean two things - give both when the "
+            "question doesn't make clear which. (1) Specialisation tracks (brochure): Artificial Intelligence "
+            "and Cyber Security; the documents give no separate credit-hour figure per specialisation - the "
+            "programme is 36 credit hours. (2) The two options for completing the degree (study plan): Applied "
+            "Project option - MCS698 Applied Project, 6 credit hours; Thesis option - MCS699 Thesis, 9 credit "
+            "hours; 36 credit hours either way."
         )
     # Master in Law (added 2026-12-05): ASU publishes no year-by-year study
     # plan (both Curriculum links serve the Course Description), so its
@@ -1204,7 +1354,9 @@ def ask(question, client, history=None, current_topic=""):
             "you try rephrasing the question?"
         )
     else:
+        answer = _fix_answer_language(answer, messages, question, client)
         answer = _fix_invented_amounts(answer, messages, user_message, client)
+        answer = _fix_invented_codes_and_hours(answer, messages, user_message, client)
         answer = _fix_foreign_countries(answer, messages, user_message, client)
         answer = _fix_percent_units(answer)
     # de-duplicate by (source, page) - multiple chunks can come from the same

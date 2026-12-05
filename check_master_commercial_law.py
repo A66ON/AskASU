@@ -109,7 +109,8 @@ def live(runs=3):
 
     ask("What is the Applied Project in the Master in Commercial Law?",
         lambda a: re.search(r"not (?:been )?(?:documented|described|defined|provided|included|listed|available|given)|"
-                            r"do(?:es)? not (?:list|provide|include|give|describe|contain)|only (?:in )?name", a, re.I),
+                            r"do(?:es)? not (?:list|provide|include|give|describe|contain)|only (?:in )?name|"
+                            r"\bno course code\b", a, re.I),
         "Applied Project: not documented")
     ask("Which electives do I take in the Master in Commercial Law?",
         lambda a: sum(c in a.replace(" ", "") for c in ELECTIVES) >= 7 and re.search(r"\b(?:three|3)\b", a, re.I),

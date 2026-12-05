@@ -123,7 +123,7 @@ def live(runs=3):
                 print("        answer was:", " ".join(answer.split()))
 
     ask("Which electives can I choose in the MBA?",
-        lambda a: sum(c in a.replace(" ", "") for c in ELECTIVES) >= 8, "electives: the 9-course pool (MBA)")
+        lambda a: sum(c in re.sub(r"\s", "", a) for c in ELECTIVES) >= 8, "electives: the 9-course pool (MBA)")
     ask("How many credit hours is the thesis in the Master in Business Administration?",
         lambda a: re.search(r"\b9\b|nine", a, re.I) and not re.search(r"\b3 credit", a, re.I), "BA698 Thesis: 9 credit hours")
     ask("How much does the Master in Business Administration cost?",

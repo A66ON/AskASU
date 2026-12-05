@@ -96,7 +96,9 @@ def live(runs=3):
     for question in ("How many courses is Civil Engineering?", "كم عدد المواد في برنامج الهندسة المدنية؟"):
         for run in range(runs):
             answer = chat.ask(question, client)[0]
-            ok = bool(unconfirmed.search(answer)) and "49" in answer and "24" in answer
+            # Arabic diacritics stripped first: "غير مُؤكد" (with a damma) failed the pattern
+            plain = re.sub(r"[ً-ْ]", "", answer)
+            ok = bool(unconfirmed.search(plain)) and "49" in answer and "24" in answer
             check(ok, f"course count: 'not confirmed' + brochure's 49 + plan's 24 modules - {question[:30]}... run {run + 1}")
             if not ok:
                 print("        answer was:", " ".join(answer.split()))
