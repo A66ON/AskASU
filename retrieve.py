@@ -722,6 +722,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "Master-in-Business-Analytics": "Master in Business Analytics",
     "Master-in-International-Relations": "Master in International Relations",
     "Master-in-Commercial-Law": "Master in Commercial Law",
+    "Master-of-Accounting-and-Finance": "Master of Accounting and Finance",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -813,7 +814,10 @@ _described_codes_cache = None
 # Course codes the sources misprint, -> the real code. "MABA607": the
 # Master in Business Analytics' description heading for MBA607 Big Data
 # Analytics and Applications (the study plan says MBA607).
-CODE_ALIASES = {"MABA 607": "MBA 607"}
+CODE_ALIASES = {"MABA 607": "MBA 607",
+                # the Master of Accounting and Finance's Thesis: MAF698 in the
+                # study plan, MAF699 in the course description - one course
+                "MAF 698": "MAF 699", "MAF 699": "MAF 698"}
 # Extra titles a source uses for a course (looked up like any other title):
 # MBA607's description heading says "Application" (singular).
 TITLE_ALIASES = {"MBA 607": ["Big Data Analytics and Application"]}
@@ -1306,6 +1310,15 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"^Elective: |Year 1, Semester 1:", re.M),
         "Master-in-International-Relations-Study-Plan",
     ),
+    # Master of Accounting and Finance brochure: entry requirement 9 (TOEFL
+    # 450) is a headingless chunk; Career Paths
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\baccounting\s*(?:and|&)\s*finance\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|admit|"
+                   r"requirements?|eligib\w*|apply|toefl|english|interview|recommendation)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements|TOEFL"),
+        "Master-of-Accounting-and-Finance-1-2",
+    ),
     # MBA brochure: entry requirement 9 (TOEFL 450) is a headingless chunk
     (
         re.compile(r"(?=.*\b(?:master|mba)\b)(?=.*\b(?:business\s+administration|mba)\b)"
@@ -1551,7 +1564,15 @@ def dual_award_fee_rows(text):
 _PROGRAMME_FEES = [
     ("Bachelor in Management Information Systems", r"\bmanagement\s+information\s+systems\b|\bmis\b(?!\s*\d)",
      "Bachelor in Management Information Systems", "Bachelor’s Degree in Management Information Systems", None),
-    ("Bachelor in Accounting and Finance", r"\baccounting\s*(?:and|&)\s*finance\b",
+    # Master of Accounting and Finance (added 2026-12-05): Handbook 5.1.1
+    # "Master's Degree in Accounting and Finance Sciences" (= ADMIN-17) - a
+    # FALLBACK; its own Fees tab (_OWN_FEE_DOCUMENTS) replaces it
+    ("Master of Accounting and Finance",
+     r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+accounting\s*(?:and|&)\s*finance\b",
+     None, "Master’s Degree in Accounting and Finance Sciences",
+     "the Bachelor in Accounting and Finance (92.7 BD per credit hour, 2,781 BD per year, its 15% tier)"),
+    # not a Master question ("Master of Accounting and Finance" contains it)
+    ("Bachelor in Accounting and Finance", r"^(?!.*\bmaster).*\baccounting\s*(?:and|&)\s*finance\b",
      "Bachelor in Accounting and Finance", "Bachelor’s Degree in Accounting and Finance Sciences", None),
     ("Bachelor in Accounting", r"\baccounting\b(?!\s*(?:and|&)\s*finance)",
      None, "Bachelor’s Degree in Accounting",
@@ -1644,6 +1665,12 @@ _OWN_FEE_DOCUMENTS = [
     ("Master in Commercial Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+commercial\s+laws?\b",
      "Master-in-Commercial-Law-Fees", "Master in Commercial Law - ", "Master in Commercial Law",
      "the Master in Computer Science - its 20% / 10% partial scholarships are on that programme's page only"),
+    # the Master of Accounting and Finance's own Fees tab (20% / 10%; summer
+    # line cut off in the screenshot - the Master-wide note is attached)
+    ("Master of Accounting and Finance",
+     r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+accounting\s*(?:and|&)\s*finance\b",
+     "Master-of-Accounting-and-Finance-Fees", "Master of Accounting and Finance - ", "Master of Accounting and Finance",
+     "the Bachelor in Accounting and Finance (92.7 BD per credit hour, 2,781 BD per year, its 15% tier)"),
     # the MBA's own Fees tab: same as the Master in Law's
     ("Master in Business Administration",
      r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b",
@@ -1732,7 +1759,8 @@ def programme_fee_lines(text):
                              f"{m.group(1)} BD, {m.group(2)} credit hours")
         # the Master in Law: the university-wide Master fees apply (Handbook
         # 5.2.2 registration fees; the fee table's note on Master summer terms)
-        if label in ("Master in Law", "Master in Business Administration", "Master in Commercial Law") and lines:
+        if label in ("Master in Law", "Master in Business Administration", "Master in Commercial Law",
+                     "Master of Accounting and Finance") and lines:
             for pattern in (r"BHD 250 registration fee for first and second semesters\.?",
                             r"BHD 125 registration fee for the summer semester\.?"):
                 m = re.search(pattern, handbook)
@@ -2156,7 +2184,8 @@ _ENGINEERING_FAMILY_PREFIXES = ("BEng-Hons-Civil-Engineering", "BEng-Hons-Mechan
                                 "BEng-Hons-Electrical-and-Electronic-Engineering",
                                 "Civil-Engineering-Bridging", "Mechanical-Engineering-Bridging",
                                 "Architectural-Engineering-Bridging", "Electrical-Electronic-Engineering-Bridging")
-_ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance", "PhD-in-Accounting")
+_ACCOUNTING_FAMILY_PREFIXES = ("Bachelor-of-Accounting", "Bachelor-in-Accounting-and-Finance", "PhD-in-Accounting",
+                               "Master-of-Accounting-and-Finance")
 # the two PhD programmes - they share course codes (PBA701, PBA733, PBA751,
 # PAC713) with DIFFERENT compulsory/elective status, so naming one must push
 # the other's chunks back
@@ -2255,6 +2284,12 @@ _PROGRAM_FAMILIES = [
      "Bachelor-of-Business-Administration", _BUSINESS_FAMILY_PREFIXES, False),
     # same shape again: Accounting and Finance is the specific match, plain
     # "bachelor of/in accounting" the generic one
+    # the Master of Accounting and Finance (added 2026-12-05) - its name
+    # contains BAF's keyword; the containment rule drops BAF's match
+    (("master of accounting and finance", "master in accounting and finance", "master's in accounting and finance",
+      "masters in accounting and finance", "master's degree in accounting and finance",
+      "master degree in accounting and finance", "master of accounting & finance", "master in accounting & finance"),
+     "Master-of-Accounting-and-Finance", _ACCOUNTING_FAMILY_PREFIXES, True),
     (("accounting and finance", "accounting & finance"),
      "Bachelor-in-Accounting-and-Finance", _ACCOUNTING_FAMILY_PREFIXES, True),
     (("bachelor of accounting", "bachelor in accounting", "bachelor's in accounting",

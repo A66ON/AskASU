@@ -478,6 +478,19 @@ SOURCE_TEXT_CORRECTIONS = {
         ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
         ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, applicant's, University's)"),
     ],
+    # Master of Accounting and Finance brochure page 2 (text layer): 3-column
+    # Career Paths list; guillemet apostrophes / quotes
+    "Master-of-Accounting-and-Finance-1-2.pdf": [
+        ("1. Financial Analyst 4. Tax Manager 7. Stock Exchange Analyst\n"
+         "2. Investment Consultant 5. Project Finance Consultant 8. University Lecturer\n"
+         "3. Accounts Manager 6. Financial Risk Manager 9. Audit & Financial Control\n",
+         "1. Financial Analyst\n2. Investment Consultant\n3. Accounts Manager\n4. Tax Manager\n"
+         "5. Project Finance Consultant\n6. Financial Risk Manager\n7. Stock Exchange Analyst\n8. University Lecturer\n"
+         "9. Audit & Financial Control\n",
+         "3-column list read across the columns; rewritten in order as the page shows it"),
+        ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, master's, University's)"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
@@ -704,6 +717,15 @@ TRANSCRIBED_PAGES = {
         1: "data/transcriptions/Master-in-Commercial-Law-Study-Plan-p1.txt"},
     "Master-in-Commercial-Law-Brochure.pdf": {
         1: "data/transcriptions/Master-in-Commercial-Law-Brochure-p1.txt"},
+    # Master of Accounting and Finance (added 2026-12-05): one image-only plan
+    # page (225 images) - it DISAGREES with the programme's course
+    # descriptions (BA602 / BA603 vs MAF691; MAF604 / MAF658 elective vs
+    # compulsory), recorded in the transcription; brochure page 1 has a
+    # 5-rate statistics panel interleaved into the Aims
+    "Master-of-Accounting-and-Finance-3.pdf": {
+        1: "data/transcriptions/Master-of-Accounting-and-Finance-3-p1.txt"},
+    "Master-of-Accounting-and-Finance-1-2.pdf": {
+        1: "data/transcriptions/Master-of-Accounting-and-Finance-1-2-p1.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
@@ -983,6 +1005,10 @@ STANDALONE_TRANSCRIPTIONS = {
     # the Master in Commercial Law's Fees tab (screenshot, 2026-12-05): the
     # Master in Law's layout - no scholarship section
     "Master-in-Commercial-Law-Fees-ASU-Website.txt": "data/transcriptions/Master-in-Commercial-Law-Fees-ASU-Website.txt",
+    # the Master of Accounting and Finance's Fees tab (screenshot,
+    # 2026-12-05): Master CS's structure (20% / 10%); summer line cut off
+    "Master-of-Accounting-and-Finance-Fees-ASU-Website.txt":
+        "data/transcriptions/Master-of-Accounting-and-Finance-Fees-ASU-Website.txt",
 }
 
 

@@ -182,6 +182,11 @@ programme("Master in International Relations", "confirmed", docs="Master-in-Inte
 # in Law's: no scholarships)
 programme("Master in Commercial Law", "confirmed", None, "Master’s Degree in Commercial Law", "Master in Commercial Law",
           "Master-in-Commercial-Law", ["144.2", "2595.6"], fee_doc="Master-in-Commercial-Law-Fees")
+# Master of Accounting and Finance (added 2026-12-05): its own Fees tab (20% /
+# 10%); must not get the Bachelor in Accounting and Finance's 2,781 BD
+programme("Master of Accounting and Finance", "confirmed", None, "Master’s Degree in Accounting and Finance Sciences",
+          "Master in Accounting and Finance Sciences", "Master-of-Accounting-and-Finance", ["144.2", "2595.6"],
+          forbidden=["2781"], fee_doc="Master-of-Accounting-and-Finance-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])

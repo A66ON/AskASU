@@ -356,7 +356,10 @@ is the "PhD in Public Law" (الدكتوراه في القانون العام) o
 القانون) is the "Master in Law" (taught in Arabic, Public Law and Private Law paths, codes \
 like ML601 / MCL620) - not a PhD; its "Public Law path" is not the PhD in Public Law. \
 The "Master in Commercial Law" (الماجستير في القانون التجاري) is a different master's - \
-never shorten it to "Master in Law" (they share some course codes, e.g. ML601, MCL620).
+never shorten it to "Master in Law" (they share some course codes, e.g. ML601, MCL620). \
+A master's in accounting and finance (ماجستير المحاسبة والتمويل) is the "Master of \
+Accounting and Finance" (taught in Arabic, MAF codes) - not the Bachelor in Accounting \
+and Finance (BAF) and not the PhD in Accounting.
 
 ASU also has a "BA (Hons) Business Management" (taught in English, a Dual Award with \
 London South Bank University, module codes like ASU_6_SML). It is a different \
@@ -823,6 +826,60 @@ def ask(question, client, history=None, current_topic=""):
             "'10 Courses + Applied Project' option, but NO document gives an Applied Project course, code, "
             "credit hours or description for this programme - if asked about it, say it is only named and not "
             "documented; do not describe one."
+        )
+    # Master of Accounting and Finance (added 2026-12-05): its study plan and
+    # course descriptions DISAGREE (unresolved - reported to Omar). Plan: BA602
+    # Research Methods + BA603 Data Analytics and Decision Making (the MBA's
+    # codes/titles) in Year 1 S1, MAF604 / MAF658 electives. Descriptions: no
+    # BA602 / BA603; MAF691 Methods of Scientific Research and Applied
+    # Statistics (the Thesis prerequisite) instead, and MAF604 / MAF658
+    # compulsory. The MBA's BA602 / BA603 descriptions must not be used.
+    maf_named = re.search(r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+accounting\s*(?:and|&)\s*finance\b",
+                          search_query, re.I)
+    maf_codes = asked_codes & {"BA 602", "BA 603", "MAF 691", "MAF 604", "MAF 658"}
+    if (maf_named and (maf_codes or re.search(
+            r"\b(?:research|data\s+analytics|statistics|electives?|courses?|subjects?|structure|study\s+plan|plan|"
+            r"semesters?|years?|compulsory|required|thesis|applied\s+project|project)\b", search_query, re.I))) \
+            or (asked_codes & {"MAF 691"}):
+        # (first version described the conflict in prose; asked for the
+        # compulsory courses, the model blended the two versions - MAF658 as a
+        # plan compulsory course, MAF603 / MAF631 / MAF653 missing - so the two
+        # versions are now spelled out as separate lists)
+        user_message += (
+            "\n\nNote: the Master of Accounting and Finance's two curriculum documents DISAGREE, and ASU has not "
+            "confirmed which is current. Keep the two versions separate - never mix them.\n"
+            "VERSION A - the study plan (give this one first): compulsory courses - Year 1 Semester 1: BA602 "
+            "Research Methods, BA603 Data Analytics and Decision Making, MAF624 Advanced Management Accounting; "
+            "Year 1 Semester 2: MAF603 Advanced Corporate Reporting, MAF650 Advanced Financial Management; Year 2 "
+            "Semester 1: MAF631 Advanced Tax Accounting, MAF653 Investment Portfolio Management; plus elective "
+            "slots (Year 1 Semester 2, Year 2 Semester 1, and Year 2 Semester 2 on the Applied Project track) "
+            "filled from 7 electives: ECO601 Managerial Economics, MAF660 Advanced Audit, MAF604 Advanced "
+            "Financial Analysis, MAF671 Advanced Accounting Information Systems, MAF654 Islamic Finance, MAF651 "
+            "Entrepreneurial Finance, MAF658 Financial Risk Analysis and Management; Year 2 Semester 2: MAF698 "
+            "Thesis (9 credit hours) or an elective + MAF697 Applied Project (6 credit hours).\n"
+            "VERSION B - the course descriptions: compulsory courses MAF624, MAF650, MAF691 Methods of Scientific "
+            "Research and Applied Statistics for Accounting and Finance, MAF603, MAF653, MAF631, MAF658 Financial "
+            "Risk Analysis and Management, MAF604 Advanced Financial Analysis; only 5 electives - MAF651, MAF654, "
+            "ECO601, MAF660, MAF671 (titles as above; MAF604 and MAF658 are compulsory in this version, not "
+            "electives); Thesis MAF699 (prerequisite MAF691 + 24 credit hours). Version B has no BA602 or BA603.\n"
+            "Use only these titles - never invent a course title.\n"
+            "So: BA602 / BA603 are in the study plan but NOT described in this programme's documents - do not "
+            "describe them using the Master in Business Administration's descriptions; MAF691 (described) may be "
+            "the intended research course - say this is not confirmed. MAF698 (plan) and MAF699 (descriptions) "
+            "are the same Thesis. MAF697 Applied Project has no description. When the question is about the "
+            "structure or the compulsory courses, give version A, then say briefly how version B differs. When "
+            "it is about the research methods / data analytics course, answer that directly: the study plan "
+            "lists BA602 Research Methods (and BA603 Data Analytics and Decision Making), which are not described "
+            "for this programme; its course descriptions describe MAF691 instead (summarise MAF691's "
+            "description), which may be the intended course - not confirmed."
+        )
+    elif not maf_named and asked_codes & {"BA 602", "BA 603"} and not re.search(
+            r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b", search_query, re.I):
+        user_message += (
+            "\n\nNote: BA602 / BA603 are Master in Business Administration courses (described in its documents). "
+            "The Master of Accounting and Finance's study plan also lists them, but that programme's own course "
+            "descriptions do not describe them. Answer for the Master in Business Administration, and if you "
+            "mention the Master of Accounting and Finance, say they are not described for it."
         )
     # Course codes shared by the Master in Law and the Master in Commercial
     # Law with a different status in each (ML611, MCL620) - same idea as the
