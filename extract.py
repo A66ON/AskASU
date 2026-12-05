@@ -463,6 +463,21 @@ SOURCE_TEXT_CORRECTIONS = {
          "Representatives\n8. Lecturer or researcher in Political Science and International Relations\n",
          "2-column list with wrapped items, interleaved in the text layer; rewritten as the page shows it"),
     ],
+    # Master in Commercial Law brochure page 2 (text layer): 2-column Career
+    # Paths list; guillemet apostrophes / quotes
+    "Master-in-Commercial-Law-Brochure.pdf": [
+        ("1. Legal Advisor in Commercial Affairs 6. Commercial Law Researcher\n"
+         "2. Lawyer for Companies & Financial Institutions 7. Corporate Legal Affairs Manager\n"
+         "3. Commercial Arbitrator 8. Legal Expert in Financial Markets\n"
+         "4. International Contracts Consultant 9. University Lecturer\n5. Expert in Maritime & Aviation Law\n",
+         "1. Legal Advisor in Commercial Affairs\n2. Lawyer for Companies & Financial Institutions\n"
+         "3. Commercial Arbitrator\n4. International Contracts Consultant\n5. Expert in Maritime & Aviation Law\n"
+         "6. Commercial Law Researcher\n7. Corporate Legal Affairs Manager\n8. Legal Expert in Financial Markets\n"
+         "9. University Lecturer\n",
+         "2-column list read across the columns; rewritten in order as the page shows it"),
+        ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, applicant's, University's)"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
@@ -681,6 +696,14 @@ TRANSCRIBED_PAGES = {
     # plan page (181 images)
     "Master-in-International-Relations-Study-Plan.pdf": {
         1: "data/transcriptions/Master-in-International-Relations-Study-Plan-p1.txt"},
+    # Master in Commercial Law (added 2026-12-05): one image-only plan page
+    # (no elective table - the pool comes from the course descriptions); the
+    # brochure's page 1 has a 4-rate "General Statistics" panel interleaved
+    # into the Aims - transcribed from the rendered page
+    "Master-in-Commercial-Law-Study-Plan.pdf": {
+        1: "data/transcriptions/Master-in-Commercial-Law-Study-Plan-p1.txt"},
+    "Master-in-Commercial-Law-Brochure.pdf": {
+        1: "data/transcriptions/Master-in-Commercial-Law-Brochure-p1.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
@@ -957,6 +980,9 @@ STANDALONE_TRANSCRIPTIONS = {
     # off after "limited number of seats" - nothing below is transcribed
     "Master-in-International-Relations-Fees-ASU-Website.txt":
         "data/transcriptions/Master-in-International-Relations-Fees-ASU-Website.txt",
+    # the Master in Commercial Law's Fees tab (screenshot, 2026-12-05): the
+    # Master in Law's layout - no scholarship section
+    "Master-in-Commercial-Law-Fees-ASU-Website.txt": "data/transcriptions/Master-in-Commercial-Law-Fees-ASU-Website.txt",
 }
 
 

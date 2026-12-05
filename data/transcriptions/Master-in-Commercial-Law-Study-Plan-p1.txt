@@ -1,0 +1,28 @@
+Master in Commercial Law - Study Plan, year-by-year schedule (taught in Arabic; 2 years, 36 credit hours).
+Each line is one row of the plan: year, semester, course code, course title, credit hours, and the prerequisite where printed.
+A "programme elective" row is not a course: the student chooses one course from the Elective Courses list (8 courses, given in the course descriptions - the plan prints no elective table). There are 3 elective slots = 9 credit hours.
+This plan is the THESIS option only: 6 compulsory courses (18 credit hours) + 3 electives (9) + MCL600 Thesis (9) = 36. The brochure also names a "10 Courses + Applied Project" option, but neither this plan nor the course descriptions has any Applied Project row, code, credit hours or description.
+
+Year 1, Semester 1 (12 credit hours): ML601 Legal Research Methodology - In Depth Studies - 3 credit hours, no prerequisite
+Year 1, Semester 1 (12 credit hours): MCL620 Law of Commerce - In-Depth Studies - 3 credit hours, no prerequisite
+Year 1, Semester 1 (12 credit hours): MCL621 Commercial Companies - in Depth Studies - 3 credit hours, no prerequisite
+Year 1, Semester 1 (12 credit hours): programme elective slot 1 - 3 credit hours, any one course from the Elective Courses list
+Year 1, Semester 2 (12 credit hours): MCL630 Methods of Settling Commercial Disputes - In Depth Studies - 3 credit hours, no prerequisite
+Year 1, Semester 2 (12 credit hours): MCL623 Industrial and Commercial Property Laws - in Depth Studies - 3 credit hours, no prerequisite
+Year 1, Semester 2 (12 credit hours): MCL624 International Trade Contracts - in Depth Studies - 3 credit hours, no prerequisite
+Year 1, Semester 2 (12 credit hours): programme elective slot 2 - 3 credit hours, any one course from the Elective Courses list
+Year 2, Semester 1 (9 credit hours): MCL600 Thesis - 9 credit hours, prerequisite (21) Hrs - 21 credit hours including ML601, per the course description
+Year 2, Semester 1 (9 credit hours): programme elective slot 3 - 3 credit hours, any one course from the Elective Courses list
+Year 2, Semester 2: MCL600 Continuity in Thesis - no credit hours (continued registration in the thesis - not a separate course)
+
+Elective Courses (9 credit hours - the student chooses 3 of these 8, one for each elective slot; each 3 credit hours):
+Elective: MCL625 Commercial Papers - In-Depth Studies
+Elective: MCL626 Banking Operations - In-Depth Studies
+Elective: MCL627 Stock Market and Securities Laws - In-Depth Studies (E)
+Elective: MCL628 Law to Encourage and Protect Competition - In-Depth Studies (E)
+Elective: MCL629 Maritime Law - In-Depth Studies
+Elective: MCL641 Reorganisation and Bankruptcy Law - In Depth Studies
+Elective: ML611 Civil Law - In-Depth Studies
+Elective: ML615 Electronic Communications and Transactions Law - in depth studies
+
+Shared with the Master in Law (same codes and titles, used by both programmes): ML601 (compulsory in both), MCL620 (compulsory here; in the Master in Law compulsory on the Private Law path only), ML611 (an ELECTIVE here; compulsory in the Master in Law), ML615 and MCL629 (electives in both).

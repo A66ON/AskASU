@@ -178,6 +178,10 @@ programme("Master in Business Analytics", "confirmed", docs="Master-in-Business-
 # summer note is attached)
 programme("Master in International Relations", "confirmed", docs="Master-in-International-Relations",
           required=["2595.6"], fee_doc="Master-in-International-Relations-Fees")
+# Master in Commercial Law (added 2026-12-05): its own Fees tab (= the Master
+# in Law's: no scholarships)
+programme("Master in Commercial Law", "confirmed", None, "Master’s Degree in Commercial Law", "Master in Commercial Law",
+          "Master-in-Commercial-Law", ["144.2", "2595.6"], fee_doc="Master-in-Commercial-Law-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])

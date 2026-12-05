@@ -721,6 +721,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     "Master-in-Business-Administration": "Master in Business Administration",
     "Master-in-Business-Analytics": "Master in Business Analytics",
     "Master-in-International-Relations": "Master in International Relations",
+    "Master-in-Commercial-Law": "Master in Commercial Law",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1571,6 +1572,11 @@ _PROGRAMME_FEES = [
      None, "Bachelor’s Degree in Law",
      "the LLB (Hons) Law - its 160 BD per credit hour, 147 credit hours, 6,240 / 5,760 BD per year and its "
      "scholarship tiers belong to the LLB, and the Handbook's 'Bachelor of Law 480 5880' line is the LLB too"),
+    # Master in Commercial Law (added 2026-12-05): Handbook 5.1.2 (= ADMIN-17)
+    # rate - a FALLBACK; its own Fees tab (_OWN_FEE_DOCUMENTS) replaces it
+    ("Master in Commercial Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+commercial\s+laws?\b",
+     None, "Master’s Degree in Commercial Law",
+     "the Master in Computer Science - its 20% / 10% partial scholarships are printed for that programme only"),
     # Master in Business Administration (added 2026-12-05): Handbook 5.1.1 (=
     # ADMIN-17) rate and credit hours + the Master-wide fees; its brochure has
     # no fee section and no fee page is ingested
@@ -1633,6 +1639,11 @@ _OWN_FEE_DOCUMENTS = [
      "Master-in-International-Relations-Fees", "Master in International Relations - ", "Master in International Relations",
      "the Bachelor in Political Science (92.700 BD per credit hour) or the Student Handbook's 'Master in Political "
      "Science' line"),
+    # the Master in Commercial Law's own Fees tab (= the Master in Law's
+    # layout, no scholarships)
+    ("Master in Commercial Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+commercial\s+laws?\b",
+     "Master-in-Commercial-Law-Fees", "Master in Commercial Law - ", "Master in Commercial Law",
+     "the Master in Computer Science - its 20% / 10% partial scholarships are on that programme's page only"),
     # the MBA's own Fees tab: same as the Master in Law's
     ("Master in Business Administration",
      r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b",
@@ -1721,7 +1732,7 @@ def programme_fee_lines(text):
                              f"{m.group(1)} BD, {m.group(2)} credit hours")
         # the Master in Law: the university-wide Master fees apply (Handbook
         # 5.2.2 registration fees; the fee table's note on Master summer terms)
-        if label in ("Master in Law", "Master in Business Administration") and lines:
+        if label in ("Master in Law", "Master in Business Administration", "Master in Commercial Law") and lines:
             for pattern in (r"BHD 250 registration fee for first and second semesters\.?",
                             r"BHD 125 registration fee for the summer semester\.?"):
                 m = re.search(pattern, handbook)
@@ -2110,7 +2121,17 @@ _CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science", "
 # instead of the Bachelor in Law's 70% (interview for 60-70%).
 _LAW_FAMILY_PREFIXES = ("LLB-Hons-Law", "Bachelor-in-Law-AR")
 _MASTER_LAW_FAMILY_PREFIXES = ("Master-in-Law", "PhD-in-Public-Law", "PhD-in-Private-Law", "LLB-Hons-Law",
-                               "Bachelor-in-Law-AR")
+                               "Bachelor-in-Law-AR", "Master-in-Commercial-Law")
+# Course codes the Master in Law and the Master in Commercial Law share (same
+# code and title - College of Law course sharing, stored per programme) whose
+# STATUS differs between them; the others (ML601 compulsory in both, ML615 and
+# MCL629 electives in both) match. From both programmes' documents.
+MASTER_LAW_SHARED_STATUS = {
+    "ML 611": {"Master in Law": "compulsory (a programme compulsory course for both paths)",
+               "Master in Commercial Law": "an elective (one of its 8 elective courses)"},
+    "MCL 620": {"Master in Law": "compulsory on the Private Law path only",
+                "Master in Commercial Law": "compulsory"},
+}
 # The design family: Interior Design and Graphic Design come from the same
 # college, with near-identical brochure wording (identical entry
 # requirements) and even shared courses (IND 4053, IND 2097, ADE 1091/1110).
@@ -2192,6 +2213,11 @@ _PROGRAM_FAMILIES = [
     (("master in law", "master of law", "master's in law", "masters in law", "master degree in law",
       "master's degree in law"),
      "Master-in-Law", _MASTER_LAW_FAMILY_PREFIXES, True),
+    # Master in Commercial Law (added 2026-12-05) - shares ML601, ML611,
+    # ML615, MCL620, MCL629 with the Master in Law
+    (("master in commercial law", "master of commercial law", "master's in commercial law",
+      "masters in commercial law", "master's degree in commercial law", "master degree in commercial law"),
+     "Master-in-Commercial-Law", _MASTER_LAW_FAMILY_PREFIXES, True),
     (("llb", "hons"),
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),

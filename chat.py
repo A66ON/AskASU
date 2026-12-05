@@ -18,6 +18,7 @@ from retrieve import (
     described_codes,
     codes_named_by_title,
     programmes_printing_code,
+    MASTER_LAW_SHARED_STATUS,
     undescribed_business_management_modules,
     undescribed_modules,
     programme_module_warning,
@@ -353,7 +354,9 @@ Hons/Honours law, or the English-taught law programme - otherwise "بكالور�
 is the "PhD in Public Law" (الدكتوراه في القانون العام) or the "PhD in Private Law" \
 (الدكتوراه في القانون الخاص) - neither of these two. A master's in law (الماجستير في \
 القانون) is the "Master in Law" (taught in Arabic, Public Law and Private Law paths, codes \
-like ML601 / MCL620) - not a PhD; its "Public Law path" is not the PhD in Public Law.
+like ML601 / MCL620) - not a PhD; its "Public Law path" is not the PhD in Public Law. \
+The "Master in Commercial Law" (الماجستير في القانون التجاري) is a different master's - \
+never shorten it to "Master in Law" (they share some course codes, e.g. ML601, MCL620).
 
 ASU also has a "BA (Hons) Business Management" (taught in English, a Dual Award with \
 London South Bank University, module codes like ASU_6_SML). It is a different \
@@ -801,6 +804,37 @@ def ask(question, client, history=None, current_topic=""):
             "it, say it isn't described. ASU publishes no year-by-year study plan for this programme, so do not "
             "assign courses to years or semesters."
         )
+    # Master in Commercial Law (added 2026-12-05): its plan is the thesis
+    # option only - the brochure's "10 Courses + Applied Project" option has
+    # no row, code, credit hours or description anywhere; the 8 electives
+    # sit under "(9 credit hours)" (3 courses - inferred); the plan's Year 2
+    # Semester 2 "MCL600 Continuity in Thesis" (0 credit hours) is not a course.
+    if re.search(r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+commercial\s+laws?\b", search_query, re.I) and re.search(
+            r"\b(?:electives?|courses?|subjects?|modules?|structure|study\s+plan|plan|semesters?|years?|"
+            r"applied\s+project|project|thesis|credit|compulsory|required|options?|continuity)\b", search_query, re.I):
+        user_message += (
+            "\n\nNote on the Master in Commercial Law's structure (36 credit hours): 6 compulsory courses (18 "
+            "credit hours: ML601, MCL620, MCL621, MCL623, MCL624, MCL630), 3 electives (9 credit hours) chosen "
+            "from 8 (MCL625, MCL626, MCL627, MCL628, MCL629, MCL641, ML611, ML615) - the documents list 8 "
+            "electives under '9 credit hours', so a student takes 3 of them (say this is worked out from the "
+            "credit hours) - and MCL600 Thesis (9 credit hours, Year 2 Semester 1, prerequisite 21 credit hours "
+            "including ML601). The study plan's Year 2 Semester 2 row 'MCL600 Continuity in Thesis' (no credit "
+            "hours) is continued registration in the thesis, not another course. The brochure also names a "
+            "'10 Courses + Applied Project' option, but NO document gives an Applied Project course, code, "
+            "credit hours or description for this programme - if asked about it, say it is only named and not "
+            "documented; do not describe one."
+        )
+    # Course codes shared by the Master in Law and the Master in Commercial
+    # Law with a different status in each (ML611, MCL620) - same idea as the
+    # PhDs' status note
+    for code in sorted(asked_codes | named):
+        if code in MASTER_LAW_SHARED_STATUS:
+            parts = "; ".join(f"{status} in the {prog}" for prog, status in MASTER_LAW_SHARED_STATUS[code].items())
+            user_message += (
+                f"\n\nNote: {code} is a course of both the Master in Law and the Master in Commercial Law (same "
+                f"code and title) with a different status: {parts}. If the student named one of these "
+                "programmes, answer for that programme; otherwise give its status in each."
+            )
     # (the Civil Engineering (Bridging) brochure's "26 Courses" matches its plan
     # - 23 modules + 3 HEC courses - so it gets no note)
     for programme, trigger, brochure_count in (("BEng (Hons) Civil Engineering",
