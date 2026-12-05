@@ -38,6 +38,8 @@ from retrieve import (
     get_semester_plan_for_text,
     build_code_glossary,
     named_programmes_in,
+    asu_code_ownership_mismatches,
+    undergraduate_only,
     _program_label as program_label,
     _GENERAL_DOCUMENT_PREFIXES as GENERAL_DOCUMENT_PREFIXES,
 )
@@ -691,6 +693,27 @@ def _fix_invented_codes_and_hours(answer, messages, user_message, client):
     return answer
 
 
+def _state_code_ownership(answer, retrieval_question, question):
+    """Make sure an answer about a module code that isn't in the programme the
+    student named says so. The note asks for it first, but 1 run in 3 said
+    only "ASU_6_IGP is a module of the BEng (Hons) Mechanical Engineering"
+    (correct, yet silent on the BA (Hons) Business Management the student
+    asked about). Deterministic, like the Saudi Arabia -> Bahrain fix."""
+    for code, named, owners, _same_level in asu_code_ownership_mismatches(retrieval_question):
+        named_text = " / ".join(n.replace(" Hons ", " (Hons) ") for n in named)
+        owner_text = " / ".join(o.replace(" Hons ", " (Hons) ") for o in owners)
+        said = re.search(r"\b(?:not|isn['’]t|doesn['’]t)\b[^.]{0,120}" + re.escape(named_text.split(" / ")[0]), answer) \
+            or re.search(r"(?:ليس|لا ينتمي|لا يوجد)[^.]{0,120}" + re.escape(named_text.split(" / ")[0]), answer)
+        if said:
+            continue
+        if ARABIC_CHARS.search(question):
+            lead = f"ملاحظة: {code} ليس من مقررات برنامج {named_text}، بل هو من مقررات برنامج {owner_text}."
+        else:
+            lead = f"{code} is not a module of the {named_text} - it belongs to the {owner_text}."
+        answer = lead + "\n\n" + answer
+    return answer
+
+
 def _arabic_share(text):
     letters = [ch for ch in text if ch.isalpha()]
     return sum(1 for ch in letters if ARABIC_CHARS.match(ch)) / len(letters) if letters else 0.0
@@ -823,6 +846,21 @@ def ask(question, client, history=None, current_topic=""):
     # version - or a blend - in 5 of 5 runs, because most of the retrieved
     # text came from the other programme.
     asked_codes = {f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(retrieval_question.upper())}
+    # A module code that isn't in the programme the student named (2026-12-05
+    # re-run, Q22: ASU_6_IGP - BEng Mechanical Engineering's - asked about
+    # "in the BA (Hons) Business Management programme" was placed in BM's
+    # Year 4). Stated up front so the model doesn't fit it into the named plan.
+    pretty = lambda label: label.replace(" Hons ", " (Hons) ")
+    for code, named_progs, owners, same_level in asu_code_ownership_mismatches(retrieval_question):
+        user_message += (
+            f"\n\nNote: {code} is NOT a module of the {' / '.join(map(pretty, named_progs))} - it does not "
+            f"appear in that programme's study plan. It is a module of the {' / '.join(map(pretty, owners))}. "
+            "Say this first and plainly. Do not give it a year, semester, level or credits in the "
+            f"{' / '.join(map(pretty, named_progs))}."
+            + (f" That programme's own modules at the same level are: {', '.join(same_level)}." if same_level else "")
+            + " If the question is really about that programme's modules without published descriptions, "
+            "you can also answer that part."
+        )
     # A course-requirement question that names no programme (2026-12-05
     # evaluation, Q1: "How many credit hours must a student complete before
     # registering for the internship or graduation project?"). The answer
@@ -852,7 +890,21 @@ def ask(question, client, history=None, current_topic=""):
                 "graduation project. If the answer depends on the programme and no university-wide rule is "
                 "given, say so and ask which programme the student is in."
             )
-    differing ={code: prereqs[code] for code in sorted(asked_codes) if prereqs.get(code, "").startswith("DIFFERS BY PROGRAMME")}
+    # ... and the graduation project specifically: the Student Handbook has no
+    # graduation-project rule (7.10.1 is the INTERNSHIP's 90 credit hours).
+    # Given the CS Graduation Project row, answers said the 90 credit hours
+    # applied "regardless of the programme" (3 of 3).
+    if undergraduate_only(search_query) and re.search(r"graduation\s+projects?", retrieval_question, re.I):
+        user_message += (
+            "\n\nNote: the Student Handbook sets the INTERNSHIP rule for all programmes (90 credit hours "
+            "completed, 7.10.1). It has NO university-wide rule for the graduation project: each Bachelor "
+            "programme sets its own prerequisite. Example from the documents: in the Bachelor in Computer "
+            "Science, CSC 425 Graduation Project 1 requires CSC 241 and 90 credit hours; other programmes differ "
+            "(some require only earlier courses). So say the internship's 90 credit hours apply university-wide, "
+            "give the graduation-project figure only as the Computer Science example (named as such), never as a "
+            "general rule, and ask which programme the student is in."
+        )
+    differing = {code: prereqs[code] for code in sorted(asked_codes) if prereqs.get(code, "").startswith("DIFFERS BY PROGRAMME")}
     if differing:
         lines = "\n".join(f"- {code}: {value[len('DIFFERS BY PROGRAMME - '):]}" for code, value in differing.items())
         user_message += (
@@ -1359,6 +1411,7 @@ def ask(question, client, history=None, current_topic=""):
         answer = _fix_invented_codes_and_hours(answer, messages, user_message, client)
         answer = _fix_foreign_countries(answer, messages, user_message, client)
         answer = _fix_percent_units(answer)
+        answer = _state_code_ownership(answer, retrieval_question, question)
     # de-duplicate by (source, page) - multiple chunks can come from the same
     # page, but there's no need to list that page twice in the citations
     seen = set()

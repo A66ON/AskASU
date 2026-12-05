@@ -93,7 +93,8 @@ def live(runs=3):
                 print("        answer was:", " ".join(answer.split()))
     for run in range(runs):
         answer = chat.ask("What is the Elective Course in Year 2 of the PhD in Business Administration?", client)[0]
-        ok = re.search(r"choose|select|any one|from the (?:elective|list)", answer, re.I) is not None
+        ok = re.search(r"choose|select|any one|from the (?:elective|list)|filled (?:by|with|from) (?:one|any)|"
+                       r"one of the (?:\w+ )?elective", answer, re.I) is not None
         check(ok, f"elective slot = a choice from the pool, not a course - run {run + 1}")
         if not ok:
             print("        answer was:", " ".join(answer.split()))

@@ -2048,11 +2048,43 @@ def programmes_of_asu_codes(question):
     codes = {_asu_code(m.group(1), m.group(2)) for m in ASU_MODULE_CODE.finditer(question)}
     if not codes:
         return set()
+    return {prefix for prefix, plan in _asu_plans().items() if codes & plan}
+
+
+def _asu_plans():
+    """{source prefix: set of ASU_n_XXX codes in that programme's study plan}."""
     plans = {prefix: _plan_codes(prefix)
              for prefix in (CE_PREFIX, ME_PREFIX, AE_PREFIX, EE_PREFIX, CB_PREFIX, MB_PREFIX, AB_PREFIX, EB_PREFIX)}
     plans[BM_PREFIX] = set(asu_modules_by_programme().get(BM_PREFIX, {}))
     plans["LLB-Hons-Law"] = set(asu_modules_by_programme().get("LLB-Hons-Law", {}))
-    return {prefix for prefix, plan in plans.items() if codes & plan}
+    return plans
+
+
+def asu_code_ownership_mismatches(question):
+    """[(code, [programmes the question names that DON'T have it], [programmes
+    whose study plan has it])] for every ASU_n_XXX code in the question that
+    belongs to none of the programmes the question names by name.
+
+    programmes_of_asu_codes() only reranked chunks. Asked "What does a Year 4
+    module with no published description cover in the BA (Hons) Business
+    Management programme, for example ASU_6_IGP?" - ASU_6_IGP is BEng
+    Mechanical Engineering's Individual Graduation Project, in no BM plan - the
+    answer placed it in BM's Year 4 as a Level 6, 20-credit module (2026-12-05
+    re-run, Q22). Nothing told the model the code isn't BM's."""
+    named = named_programme_labels(question)
+    if not named:
+        return []
+    out = []
+    for m in ASU_MODULE_CODE.finditer(question):
+        code = _asu_code(m.group(1), m.group(2))
+        owners = {_program_label(prefix) for prefix in programmes_of_asu_codes(code)}
+        if owners and not (owners & named) and code not in {c for c, *_ in out}:
+            # the named programmes' own modules at the same level
+            level = code[:6]
+            same_level = sorted({c for prefix, plan in _asu_plans().items() if _program_label(prefix) in named
+                                 for c in plan if c.startswith(level)})
+            out.append((code, sorted(named), sorted(owners), same_level))
+    return out
 
 
 # A module heading in a BEng descriptor document: "Design and Practice
@@ -2580,6 +2612,8 @@ def semantic_matches(question, top_k=5):
         others = [c for c in pool if id(c) not in reserved][:max(top_k - len(own), 0)]
         keep = reserved | {id(c) for c in others}
         return [c for c in pool if id(c) in keep]
+    if undergraduate_only(question):
+        pool = [c for c in pool if not _POSTGRADUATE_LABEL.search(_program_label(c["source"]))]
     return pool[:top_k]
 
 
@@ -2689,7 +2723,8 @@ def retrieve(question, top_k=5):
     detected = _detect_program_prefix(question)
     if detected and detected[2]:
         exact = _rerank_by_program(exact, detected)
-    keyword_guaranteed = keyword_guaranteed_matches(question) + section_guaranteed_matches(question)
+    keyword_guaranteed = (keyword_guaranteed_matches(question) + section_guaranteed_matches(question)
+                          + graduation_project_examples(question))
 
     # De-duplicated by (programme, text), not (file, text): the Master in Law's
     # "-4-8" (ASU's "Study Plan" link) and "-Course-Descriptions" files are the
@@ -2756,6 +2791,35 @@ _SECTION_GUARANTEES = [
 ]
 
 
+# An undergraduate-only concept asked about with no programme named and no
+# postgraduate word: "How many credit hours must a student complete before
+# registering for the internship or graduation project?" kept answering with
+# the MBA's BA698 Thesis ("prerequisite 21 Credit Hours" - the MBA's real
+# prerequisite, but a Master's Thesis is not a graduation project) even with a
+# note forbidding it (2026-12-05 re-run, Q2). Postgraduate rows are now kept
+# out of the context for such questions, and the Bachelor example ASU's
+# documents give - CS Graduation Project 1 (CSC 425: CSC241 & 90 credit hours)
+# - is put in. The Student Handbook has no graduation-project rule (7.10.1 is
+# the internship's 90 credit hours).
+_UNDERGRADUATE_CONCEPT = re.compile(r"\b(?:graduation\s+projects?|senior\s+projects?|capstone|internships?|"
+                                    r"field\s+training)\b", re.I)
+_POSTGRADUATE_WORDS = re.compile(r"\b(?:masters?|master[’']s|mba|ph\.?d|doctora\w*|postgraduate|thesis|theses|"
+                                 r"dissertations?)\b", re.I)
+_POSTGRADUATE_LABEL = re.compile(r"^(?:Master|PhD)\b")
+
+
+def undergraduate_only(question):
+    return bool(_UNDERGRADUATE_CONCEPT.search(question) and not _POSTGRADUATE_WORDS.search(question)
+                and not named_programmes_in(question))
+
+
+def graduation_project_examples(question):
+    if not (undergraduate_only(question) and re.search(r"graduation\s+projects?", question, re.I)):
+        return []
+    return [c for c in load_all_chunks() if c["source"].startswith("Bachelor-Computer-Science-7-20")
+            and "(Prerequisite: CSC241&90 credit hours)" in c["text"]]
+
+
 def section_guaranteed_matches(question):
     """Chunks of the programme(s) the question names that hold the section it
     asks about (entry requirements, career paths)."""
@@ -2814,6 +2878,17 @@ def _continues(prev, chunk):
         # a paragraph boundary: the chunk opens with the previous chunk's
         # overlap tail (itself mid-sentence) - look past it
         text = text[len(tail):]
+    # ... or it opens partway through a numbered / lettered list ("3. ...",
+    # "c) ..."): the list's heading is in the previous chunk. The Handbook's
+    # Dual Award degree bands ("4.5.6.1 Grades ... all bachelor's degrees with
+    # honours ... First class: 70%+") sit under "4.5.6 Academic Programme -
+    # The University offers in collaboration with the Partner (LSBU) ... 1. BEng
+    # ... 2. BEng ..." at the end of p.40; the p.41 chunk began "3. BEng (Hons)
+    # Mechanical Engineering (Dual Award)", so the bands read as university-
+    # wide and "What is the GPA classification needed for 'Excellent-Honours'?"
+    # got "70% (First Class)" instead of 4.4.4's 92% (2026-12-05 re-run, Q49).
+    if re.match(r"\s*(?:[2-9]|[1-9]\d)\.\s|\s*[b-z]\)\s", text):
+        return True
     return text.lstrip()[:1].islower()
 
 

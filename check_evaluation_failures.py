@@ -40,6 +40,9 @@ Q6 = "Where can I find my assignments for CSC304 on Moodle?"
 Q7 = "What are the entry requirements for the Computer Science Bridging Programme?"
 Q7_AR = "ما هي متطلبات القبول في برنامج التجسير في علوم الحاسوب؟"
 Q8 = "What career paths are listed for graduates of the Bachelor in Accounting and Finance?"
+Q49 = "What is the GPA classification needed for 'Excellent-Honours'?"
+Q22 = ("What does a Year 4 module with no published description cover in the BA (Hons) Business Management "
+       "programme, for example ASU_6_IGP?")
 BAF_CAREERS = ["Financial Analyst", "Investment Banker", "Auditor", "Risk Manager", "Corporate Treasurer",
                "Tax Consultant", "Financial Controller", "Equity Research Analyst", "Compliance Analyst",
                "Banking Relationship Manager"]
@@ -80,6 +83,44 @@ def deterministic():
     ctx = context(Q8)
     check(all(c in ctx for c in BAF_CAREERS), "Q8: BAF's Career Paths list retrieved")
 
+    print("Re-run regressions (Q2, Q22)")
+    ctx = context(Q1)
+    check("BA698" not in ctx and not any(re.match(r"(?:Master|PhD)", r._program_label(c["source"]))
+                                         for c in r.retrieve(Q1)),
+          "Q2: no Master's / PhD rows in the context of a no-programme graduation-project question")
+    check("(Prerequisite: CSC241&90 credit hours)" in ctx, "Q2: the CS Graduation Project 1 example is in the context")
+    check(r.undergraduate_only(Q1) and not r.undergraduate_only("What is the prerequisite for the MBA thesis?")
+          and not r.undergraduate_only("Internship requirements for the Bachelor in Computer Science?"),
+          "Q2: the undergraduate-only rule applies only with no programme and no postgraduate word")
+    mism = r.asu_code_ownership_mismatches(Q22)
+    check(len(mism) == 1 and mism[0][0] == "ASU_6_IGP" and mism[0][2] == ["BEng Hons Mechanical Engineering"]
+          and set(mism[0][3]) == {"ASU_6_SML", "ASU_6_IOD", "ASU_6_MEB", "ASU_6_DMK", "ASU_6_PPM", "ASU_6_BRM"},
+          "Q22: ASU_6_IGP flagged as not BM's (Mechanical's); BM's own Level 6 modules listed")
+    check(r.asu_code_ownership_mismatches("What is ASU_6_IGP in BEng (Hons) Mechanical Engineering?") == []
+          and r.asu_code_ownership_mismatches("What is ASU_6_SML in BA (Hons) Business Management?") == []
+          and r.asu_code_ownership_mismatches("What is ASU_6_IGP?") == [],
+          "Q22: no mismatch when the code is the named programme's, or no programme is named")
+    import chat
+    silent = "ASU_6_IGP is a module of the BEng (Hons) Mechanical Engineering programme."
+    explicit = "ASU_6_IGP is a module of BEng (Hons) Mechanical Engineering, not of the BA (Hons) Business Management."
+    check(chat._state_code_ownership(silent, Q22, Q22).startswith("ASU_6_IGP is not a module of the BA (Hons) Business")
+          and chat._state_code_ownership(explicit, Q22, Q22) == explicit,
+          "Q22: an answer silent about the named programme gets the 'not a module of' sentence; others untouched")
+
+    # Q49: the 70% "First class" came from the Handbook's Dual Award degree bands (4.5.6.1), whose
+    # chunk began at list item "3." with its "Partner (LSBU)" heading cut into the previous chunk
+    ctx = context(Q49)
+    check("92% - 100% Excellent - Honours List" in ctx and "94% - 100% Excellent - Honours List" in ctx,
+          "Q49: 4.4.4 Accumulative Average Classification (92% / 94%) retrieved")
+    for c in r.retrieve(Q49):
+        if "First class: 70%+" in c["text"]:
+            check("in collaboration with the Partner (LSBU)" in c["text"],
+                  "Q49: the Dual Award honours bands arrive with their LSBU heading")
+    ch = r.load_all_chunks()
+    check(r._continues({"source": "x", "page": 1, "text": "a\n1. One"}, {"source": "x", "page": 2, "text": "3. Three"})
+          and not r._continues({"source": "x", "page": 1, "text": "a"}, {"source": "x", "page": 2, "text": "1. One"}),
+          "a chunk opening at a later list item continues its list; item 1 starts a new one")
+
     print("Guards")
     import chat
     check(chat._invented_codes_and_hours("The project (CSC 999) needs 77 credit hours.", "Context: CSC 426 ... 90 credit hours")
@@ -108,11 +149,22 @@ def live(runs=3):
             if not ok:
                 print("        answer was:", answer)
 
-    # Q1: 90 credit hours for the internship; no Master's thesis presented as a Bachelor's graduation
-    # project (BA698 / 21 may appear only attributed to the MBA)
-    ask(Q1, lambda a: re.search(r"\b90\b", a) and (not re.search(r"BA\s?698|\b21\b", a)
-                                                    or re.search(r"Master|MBA", a)),
-        "Q1: internship 90 CH; nothing borrowed from a Master's thesis unattributed")
+    # Q1 (Q2 of the evaluation): 90 credit hours for the internship; NO Master's / PhD thesis at all
+    # (the re-run graded "e.g. the MBA's BA698 Thesis requires 21 credit hours" as wrong even when
+    # attributed); the graduation project is programme-specific, not a university-wide 90
+    ask(Q1, lambda a: re.search(r"\b90\b", a)
+        and not re.search(r"BA\s?698|\b21\b|Master|MBA|PhD|\bThesis\b", a, re.I)
+        and re.search(r"programme|program", a, re.I)
+        and not re.search(r"regardless of (?:the |your )?programme|graduation project[^.]{0,80}(?:all|every) programmes", a, re.I),
+        "Q1: internship 90 CH; graduation project programme-specific; no Master's thesis")
+    # Q22 of the evaluation (re-run regression): ASU_6_IGP is BEng Mechanical's, not BA (Hons) BM's
+    ask(Q22, lambda a: re.search(r"Mechanical", a) and re.search(r"\bnot\b[^.]{0,60}Business Management", a)
+        and not re.search(r"(?:Year 4|Semester)[^.]{0,80}(?:of|in) the BA \(Hons\) Business Management", a),
+        "Q22: ASU_6_IGP is not a Business Management module (it is Mechanical's)")
+    # Q49 of the evaluation: 4.4.4 - Bachelor 92%, Master 94%; not the Dual Award "First class 70%"
+    ask(Q49, lambda a: re.search(r"\b92\s?%", a) and re.search(r"\b94\s?%", a)
+        and not re.search(r"\b70\s?%|First[\s-]class", a, re.I),
+        "Q49: Excellent - Honours List = 92% (Bachelor's) / 94% (Master's), not 70% First class")
     ask(Q2, lambda a: re.search(r"\b5\s?%", a) and not re.search(r"\b50\s?%", a), "Q2: BAF cap 5%, not 50%")
     ask(Q3, lambda a: re.search(r"\b70\s?%", a) and re.search(r"interview", a, re.I)
         and not re.search(r"(?<!not )\bthe same as|(?<!not )\bidentical", a, re.I) and _arabic(a) < 0.3,
