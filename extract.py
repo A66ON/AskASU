@@ -852,6 +852,10 @@ STANDALONE_TRANSCRIPTIONS = {
     # Master in CS (144.2 x 9 = 1,297.8 per semester, x 2 = 2,595.6) but NO
     # scholarship section
     "Master-in-Law-Fees-ASU-Website.txt": "data/transcriptions/Master-in-Law-Fees-ASU-Website.txt",
+    # the MBA's Fees tab (screenshot, 2026-12-05): identical to the Master in
+    # Law's - same tuition, no scholarship section
+    "Master-in-Business-Administration-Fees-ASU-Website.txt":
+        "data/transcriptions/Master-in-Business-Administration-Fees-ASU-Website.txt",
 }
 
 

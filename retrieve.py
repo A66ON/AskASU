@@ -1559,6 +1559,12 @@ _OWN_FEE_DOCUMENTS = [
     ("Master in Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
      "Master-in-Law-Fees", "Master in Law - ", "Master in Law",
      "the Master in Computer Science - its 20% / 10% partial scholarships are on that programme's page only"),
+    # the MBA's own Fees tab: same as the Master in Law's
+    ("Master in Business Administration",
+     r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b",
+     "Master-in-Business-Administration-Fees", "Master in Business Administration - ", "Master in Business Administration",
+     "the Bachelor of Business Administration (92.700 BD per credit hour) or the Master in Computer Science's 20% / 10% "
+     "partial scholarships"),
 ]
 
 _PHD_QUESTION = re.compile(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", re.I)

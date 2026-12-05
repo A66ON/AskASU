@@ -164,10 +164,11 @@ programme("Master in Computer Science", "confirmed", r"Master in Computer Scienc
 # check_master_in_law.py)
 programme("Master in Law", "confirmed", None, "Master’s Degree in Law", "Master in Law (Public Law Track",
           "Master-in-Law", ["144.2", "2595.6"], fee_doc="Master-in-Law-Fees")
-# Master in Business Administration (added 2026-12-05): Handbook / ADMIN-17
-# rate only (no fee page ingested); must not get the Bachelor's 92.7 BD
+# Master in Business Administration (added 2026-12-05): its own Fees tab (=
+# the Master in Law's); must not get the Bachelor's 92.7 BD
 programme("Master in Business Administration", "confirmed", None, "Master’s Degree in Business Administration",
-          "Master in Business Administration", "Master-in-Business-Administration", ["144.2"], forbidden=["92.7"])
+          "Master in Business Administration", "Master-in-Business-Administration", ["144.2", "2595.6"],
+          forbidden=["92.7"], fee_doc="Master-in-Business-Administration-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])

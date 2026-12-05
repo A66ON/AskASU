@@ -17,8 +17,10 @@ scrambled OCR), -Study-Plan (one image-only page of 240 images, transcribed),
     (27 + 9) and its NQF credit 36 give 9 - recorded as 9.
   - Routing / fees: "Master in Business Administration" says "business
     administration" - it must not get the Bachelor's routing or 92.7 BD fee
-    line. Fees: Handbook 144.2 BD x 36 h + the Master-wide 250 / 125 BD; no
-    fee page ingested, so no yearly total; no scholarships.
+    line. Fees: its own website Fees tab (transcribed 2026-12-05, = the
+    Master in Law's): 144.2 BD per credit hour, 1,297.8 BD per semester,
+    2,595.6 BD per year, 250 BD registration, summer max 6 + 125 BD, NO
+    scholarships.
 """
 import os
 import re
@@ -88,8 +90,12 @@ def deterministic():
           == ("Bachelor-of-Business-Administration",), "the Bachelor still routes to itself")
     lines = dict((l, x) for l, x, *_ in r.programme_fee_lines("How much does the Master in Business Administration cost?"))
     text = " ".join(lines.get("Master in Business Administration", []))
-    check(list(lines) == ["Master in Business Administration"] and "144.200 BD, 36 credit hours" in text
-          and "BHD 250" in text and "BHD 125" in text, "MBA fee lines: 144.2 BD x 36 h + 250 / 125 BD (no Bachelor line)")
+    # its own Fees tab (website screenshot, 2026-12-05) - same as the Master
+    # in Law's
+    check(list(lines) == ["Master in Business Administration"] and all(x in text for x in (
+        "fees per credit hour: 144.2 BD", "first semester: 1,297.8 BD", "per year: 2,595.6 BD",
+        "registration fees: 250 BD", "lists NO scholarships", "maximum 6 credit hours", "125 BD")),
+        "MBA fee lines from its own page: 144.2 / 1,297.8 / 2,595.6 BD, 250 BD, no scholarships, summer (no Bachelor line)")
     check([l for l, *_ in r.programme_fee_lines("How much does the Bachelor of Business Administration cost?")]
           == ["Bachelor of Business Administration"], "Bachelor fee lines unchanged")
     top = r.retrieve("Which electives can I choose in the Master in Business Administration?")
@@ -121,8 +127,8 @@ def live(runs=3):
     ask("How many credit hours is the thesis in the Master in Business Administration?",
         lambda a: re.search(r"\b9\b|nine", a, re.I) and not re.search(r"\b3 credit", a, re.I), "BA698 Thesis: 9 credit hours")
     ask("How much does the Master in Business Administration cost?",
-        lambda a: "144.2" in digits(a) and "250" in digits(a) and not re.search(r"92\.7|\b135\b|\b(?:20|10)\s?%", a),
-        "fees: 144.2 BD + 250 BD, nothing from the Bachelor / Master CS")
+        lambda a: all(x in digits(a) for x in ("144.2", "2595.6", "250")) and not re.search(r"92\.7|\b135\b|\b(?:20|10)\s?%", a),
+        "fees: 144.2 BD, 2,595.6 BD/year, 250 BD - nothing from the Bachelor / Master CS")
     ask("What is Data Driven Decision Making?",
         lambda a: re.search(r"BA\s?603", a) and re.search(r"MCS\s?625", a), "shared title: both BA603 and MCS625")
     ask("What career paths does the Master in Business Administration lead to?",
