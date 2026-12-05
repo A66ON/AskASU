@@ -341,7 +341,9 @@ topic once the conversation has established which one; use "Bachelor in Law" or 
 Hons/Honours law, or the English-taught law programme - otherwise "بكالوريوس القانون" or \
 "bachelor in/of law" means the "Bachelor in Law". A PhD / doctorate in law \
 is the "PhD in Public Law" (الدكتوراه في القانون العام) or the "PhD in Private Law" \
-(الدكتوراه في القانون الخاص) - neither of these two.
+(الدكتوراه في القانون الخاص) - neither of these two. A master's in law (الماجستير في \
+القانون) is the "Master in Law" (taught in Arabic, Public Law and Private Law paths, codes \
+like ML601 / MCL620) - not a PhD; its "Public Law path" is not the PhD in Public Law.
 
 ASU also has a "BA (Hons) Business Management" (taught in English, a Dual Award with \
 London South Bank University, module codes like ASU_6_SML). It is a different \
@@ -754,6 +756,28 @@ def ask(question, client, history=None, current_topic=""):
             "brochure's '11 Courses' is the Applied Project count. If the student names an option, give that "
             "option's count; otherwise give both. In Year 2 Semester 2, 'MCS691 + Pass 75% of the study plan "
             "courses' is the prerequisite of MCS698 / MCS699, not a course."
+        )
+    # Master in Law (added 2026-12-05): ASU publishes no year-by-year study
+    # plan (both Curriculum links serve the Course Description), so its
+    # structure comes from the description's headings only - and three things
+    # aren't printed: how many of a path's 5 electives are taken (9 credit
+    # hours = 3 courses - inferred), anything about the "Applied Project"
+    # option beyond its name, and which semester/year any course is in.
+    if re.search(r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b", search_query, re.I) and re.search(
+            r"\b(?:electives?|courses?|subjects?|modules?|paths?|tracks?|structure|study\s+plan|plan|semesters?|years?|"
+            r"applied\s+project|project|thesis|credit|compulsory|required|options?)\b", search_query, re.I):
+        user_message += (
+            "\n\nNote on the Master in Law's structure (36 credit hours, 3 per course): Programme compulsory "
+            "courses ML601, ML611, ML651 (9 credit hours); path compulsory courses (9 credit hours) - Private Law "
+            "path: MCL620, ML614, ML681; Public Law path: ML661, ML631, ML641; path electives (9 credit hours) - "
+            "Private Law path: ML612, ML613, ML615, MCL622, MCL629; Public Law path: ML632, ML633, ML634, ML642, "
+            "ML671; ML600 Thesis (9 credit hours, compulsory for both paths in the thesis option). The documents "
+            "list 5 electives per path but only 9 credit hours of electives, so a student takes 3 of the 5 - say "
+            "this is worked out from the credit hours (the documents don't state the number); never say a "
+            "student takes all 5. The '10 Courses + Applied Project' option is only named: no document gives the "
+            "Applied Project's code, credit hours or content, or which course makes up the tenth - if asked about "
+            "it, say it isn't described. ASU publishes no year-by-year study plan for this programme, so do not "
+            "assign courses to years or semesters."
         )
     # (the Civil Engineering (Bridging) brochure's "26 Courses" matches its plan
     # - 23 modules + 3 HEC courses - so it gets no note)

@@ -701,6 +701,9 @@ _PROGRAM_LABEL_OVERRIDES = {
     # the Bridging Programme's own fee page - same label as its other files
     "Bachelor-Computer-Science-Bridging-Fees": "Bachelor Computer Science Bridging",
     "Master-Computer-Science-Fees": "Master Computer Science",
+    # Master in Law (added 2026-12-05): -Brochure, -4-8 and -Course-Descriptions
+    # (the last two are the same Course Description content)
+    "Master-in-Law": "Master in Law",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1187,6 +1190,16 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"Career Paths"),
         "Master-Computer-Science-1-2",
     ),
+    # Master in Law brochure: asked for career paths, the model invented a
+    # list (policy analysts, corporate legal departments...) - the Career
+    # Paths / Entry Requirements chunk wasn't retrieved
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\blaws?\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|admit|"
+                   r"requirements?|eligib\w*|apply|toefl|english|interview)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements"),
+        "Master-in-Law-Brochure",
+    ),
 ]
 
 # The two PhD programmes (see _phd_programmes_named): for each, its plan
@@ -1435,6 +1448,14 @@ _PROGRAMME_FEES = [
     ("Bachelor in Computer Science", r"\bbachelor(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+computer\s+science\b"
      r"(?!.*\b(?:cyber|ai\s+track|bridging)\b)",
      "Bachelor in Computer Science", "Bachelor’s Degree in Computer Sciences", None),
+    # Master in Law (added 2026-12-05): Handbook 5.1.2 (= ADMIN-17) gives its
+    # rate and credit hours only; the fee table doesn't list it, and its
+    # brochure has no fee section. The Master in CS's own fee page has a
+    # yearly total and 20% / 10% scholarships - not this programme's.
+    ("Master in Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
+     None, "Master’s Degree in Law",
+     "the Master in Computer Science - its 2,595.6 BD per year, 1,297.8 BD per semester and 20% / 10% "
+     "scholarships are printed for that programme only"),
     ("Bachelor in Law (Arabic-taught)", r"\bbachelor(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
      None, "Bachelor’s Degree in Law",
      "the LLB (Hons) Law - its 160 BD per credit hour, 147 credit hours, 6,240 / 5,760 BD per year and its "
@@ -1542,6 +1563,17 @@ def programme_fee_lines(text):
             for m in re.finditer(r"(?m)^\s*\d+\.\s+" + re.escape(handbook_name) + r"\s+([\d.]+)\s+(\d+)\s*$", handbook):
                 lines.append(f"Student Handbook §5.1 tuition table: {handbook_name} - fee per credit hour "
                              f"{m.group(1)} BD, {m.group(2)} credit hours")
+        # the Master in Law: the university-wide Master fees apply (Handbook
+        # 5.2.2 registration fees; the fee table's note on Master summer terms)
+        if label == "Master in Law" and lines:
+            for pattern in (r"BHD 250 registration fee for first and second semesters\.?",
+                            r"BHD 125 registration fee for the summer semester\.?"):
+                m = re.search(pattern, handbook)
+                if m:
+                    lines.append(f"Student Handbook §5.2.2 Master Degree other fees (all Master programmes): {m.group(0)}")
+            m = re.search(r"Summer term for ASU Master Programmes[^\n]*", fee_text)
+            if m:
+                lines.append(f"ASU fee table note (all Master programmes): {m.group(0).strip()}")
         if lines:
             found.append((label, lines, table_name is not None, not_from))
     return found
@@ -1921,6 +1953,8 @@ _CS_FAMILY_PREFIXES = ("Bachelor-Computer-Science", "Master-Computer-Science", "
 # page at rank 12 - so the bot confidently gave the LLB's 60% + IELTS 4.5
 # instead of the Bachelor in Law's 70% (interview for 60-70%).
 _LAW_FAMILY_PREFIXES = ("LLB-Hons-Law", "Bachelor-in-Law-AR")
+_MASTER_LAW_FAMILY_PREFIXES = ("Master-in-Law", "PhD-in-Public-Law", "PhD-in-Private-Law", "LLB-Hons-Law",
+                               "Bachelor-in-Law-AR")
 # The design family: Interior Design and Graphic Design come from the same
 # college, with near-identical brochure wording (identical entry
 # requirements) and even shared courses (IND 4053, IND 2097, ADE 1091/1110).
@@ -1995,6 +2029,12 @@ _PROGRAM_FAMILIES = [
      "BEng-Hons-Architactural-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
     (("electrical and electronic engineering", "electrical & electronic engineering", "electrical engineering"),
      "BEng-Hons-Electrical-and-Electronic-Engineering", _ENGINEERING_FAMILY_PREFIXES, True),
+    # Master in Law (Arabic-taught): its Public Law / Private Law PATHS share
+    # names and subject matter with the two law PhDs, and "law" with the LLB
+    # and the Bachelor in Law - naming it promotes its files, demotes those
+    (("master in law", "master of law", "master's in law", "masters in law", "master degree in law",
+      "master's degree in law"),
+     "Master-in-Law", _MASTER_LAW_FAMILY_PREFIXES, True),
     (("llb", "hons"),
      "LLB-Hons-Law", _LAW_FAMILY_PREFIXES, True),
     (("bachelor in law", "bachelor of law", "bachelor's in law", "bachelor degree in law"),
@@ -2207,24 +2247,41 @@ def retrieve(question, top_k=5):
     if detected and detected[2]:
         exact = _rerank_by_program(exact, detected)
     keyword_guaranteed = keyword_guaranteed_matches(question)
-    semantic = semantic_matches(question, top_k=top_k)
+
+    # De-duplicated by (programme, text), not (file, text): the Master in Law's
+    # "-4-8" (ASU's "Study Plan" link) and "-Course-Descriptions" files are the
+    # same Course Description content, so every chunk came twice and only ~3
+    # distinct chunks reached the model. Identical text in DIFFERENT
+    # programmes (the PhDs' shared descriptions, PRL701) is still kept per
+    # programme. If semantic duplicates are dropped, fetch more so the model
+    # still gets top_k distinct semantic chunks.
+    def key(chunk):
+        return (_program_label(chunk["source"]), chunk["text"])
 
     seen = set()
     combined = []
     for chunk in exact:
-        key = (chunk["source"], chunk["page"], chunk["text"])
-        if key not in seen:
-            seen.add(key)
+        if key(chunk) not in seen:
+            seen.add(key(chunk))
             combined.append({**chunk, "match_type": "exact"})
     for chunk in keyword_guaranteed:
-        key = (chunk["source"], chunk["page"], chunk["text"])
-        if key not in seen:
-            seen.add(key)
+        if key(chunk) not in seen:
+            seen.add(key(chunk))
             combined.append({**chunk, "match_type": "keyword"})
-    for chunk in semantic:
-        key = (chunk["source"], chunk["page"], chunk["text"])
-        if key not in seen:
-            seen.add(key)
+    k = top_k
+    while True:
+        semantic = [c for c in semantic_matches(question, top_k=k)]
+        distinct, keys = [], set()
+        for chunk in semantic:
+            if key(chunk) not in keys:
+                keys.add(key(chunk))
+                distinct.append(chunk)
+        if len(distinct) >= top_k or len(semantic) < k or k >= top_k * 3:
+            break
+        k += top_k - len(distinct)
+    for chunk in distinct[:top_k]:
+        if key(chunk) not in seen:
+            seen.add(key(chunk))
             combined.append({**chunk, "match_type": "semantic"})
 
     return combined

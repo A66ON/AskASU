@@ -301,6 +301,73 @@ SOURCE_TEXT_CORRECTIONS = {
         ("MCS625 Data Driven Decision Making ee ee", "MCS625 Data Driven Decision Making 3 -",
          "OCR read the credit-hour and prerequisite cells as 'ee ee'"),
     ],
+    # Master in Law brochure (added 2026-12-05; taught in Arabic, documents in
+    # English): the sidebar is interleaved with the programme boxes, and a
+    # "General Statistics" panel (three satisfaction rates) is interleaved
+    # into the Aims list - both rewritten as the page shows them. It has NO
+    # fee section.
+    "Master-in-Law-Brochure.pdf": [
+        ("Dr. Mohamed Abdel Salam\nMaster in Law\n+973 16036353\nmohamed.abdelsalam@asu.edu.bh\nProgramme Details\n"
+         "Final Qualification Language of Study Mode of Study Dr. Amjad Al-Nagrash\nMaster in Law Arabic Full Time\n"
+         "+973 16036127\nProgramme Structure\namjad.alnagrash@asu.edu.bh\nNumber of Courses\n"
+         "Study Period Total Credit Hours\n9 Courses + Thesis or\n2 Years 36 Credit Hours\n10 Courses + Applied Project\n",
+         "Master in Law\n"
+         "Programme Coordinator: Dr. Mohamed Abdel Salam | Office Number: +973 16036353 | "
+         "Email: mohamed.abdelsalam@asu.edu.bh\n"
+         "Head of Department: Dr. Amjad Al-Nagrash | Office Number: +973 16036127 | Email: amjad.alnagrash@asu.edu.bh\n"
+         "Programme Details\n"
+         "Final Qualification: Master in Law | Language of Study: Arabic | Mode of Study: Full Time\n"
+         "Programme Structure\n"
+         "Study Period: 2 Years | Total Credit Hours: 36 Credit Hours | "
+         "Number of Courses: 9 Courses + Thesis, or 10 Courses + Applied Project\n",
+         "sidebar contacts interleaved with the programme boxes; labels and values rejoined as the page shows them"),
+        ("Aims of the Programme General Statistics\nEmployer Satisfaction\n"
+         "1. Meet the needs of society by providing graduates specialised in Public Law or Private Law,\nRate\n"
+         "capable of serving it and working with high efficiency, by enabling students to acquire critical\n"
+         "knowledge, use professional skills, and innovate in their application.\n90.00%\n"
+         "2. Prepare graduates capable of using a combination of approaches to conduct critical analysis and\n"
+         "evaluation in the field of existing and emerging legal issues.\n"
+         "3. Encourage and foster rigorous scientific research and innovation among graduates in the legal\n"
+         "Graduate Satisfaction\n"
+         "field, and contribute to it, through developing their skills in using sound research methods, Rate\n"
+         "methodology, ethics, and mastering its tools.\n"
+         "4. Develop and refine graduates› scientific capabilities and create an appropriate climate for\n89.83%\n"
+         "creativity and innovation in the legal field, in a manner consistent with professional ethics and\n"
+         "social responsibility.\n"
+         "5. Develop graduates› communication skills to convey complex information and ideas in the field Advisory Board\n"
+         "of law, and work independently in this regard across changing contexts Satisfaction Rate\n"
+         "3IN THE0 TOP 301+ 92.00%\n",
+         "Aims of the Programme\n"
+         "1. Meet the needs of society by providing graduates specialised in Public Law or Private Law, capable of "
+         "serving it and working with high efficiency, by enabling students to acquire critical knowledge, use "
+         "professional skills, and innovate in their application.\n"
+         "2. Prepare graduates capable of using a combination of approaches to conduct critical analysis and "
+         "evaluation in the field of existing and emerging legal issues.\n"
+         "3. Encourage and foster rigorous scientific research and innovation among graduates in the legal field, "
+         "and contribute to it, through developing their skills in using sound research methods, methodology, "
+         "ethics, and mastering its tools.\n"
+         "4. Develop and refine graduates' scientific capabilities and create an appropriate climate for "
+         "creativity and innovation in the legal field, in a manner consistent with professional ethics and "
+         "social responsibility.\n"
+         "5. Develop graduates' communication skills to convey complex information and ideas in the field of law, "
+         "and work independently in this regard across changing contexts.\n"
+         "General Statistics: Employer Satisfaction Rate 90.00% | Graduate Satisfaction Rate 89.83% | "
+         "Advisory Board Satisfaction Rate 92.00%\n",
+         "a 'General Statistics' panel interleaved into the Aims list; separated as the page shows it"),
+        ("K th in e g g d l o o m ba o l a f c B c a r h e r d a i i t n a t a io ch n i f e r v o e m "
+         "d R Q a S te R d a 5 ti n St g a S rs y i s n te t m he A R r a a n b R k e R a d e n g k 3 i i 0 n o t n g h s "
+         "U i 2 n n 0 i t 2 v h e 6 e r s Q it S y Ra W n R k o a e r n d ld k 6 i U n 1 g n 3 s i i v n 2 e 0 t r h s 2 i "
+         "6 e ty Q S t U R h a n e n i v T k e i e m r d s e i t 3 s y 0 H I 1 m i + g p h W a e c o r t r E l R d d a w "
+         "u n c i k d a i t e n i o g in n s\nthe British Quality Assurance\nAgency for Higher Education\n(QAA)",
+         "", "badge strip captions (curved text) extracted as letter fragments"),
+        ("1. Legal Researcher 5. Legal Consultant\n2. Judge 6. Specialist Legal Counsel\n"
+         "3. International Arbitrator 7. University Lecturer\n4. Specialist Lawyer 8. Legal Affairs Manager\n",
+         "1. Legal Researcher\n2. Judge\n3. International Arbitrator\n4. Specialist Lawyer\n5. Legal Consultant\n"
+         "6. Specialist Legal Counsel\n7. University Lecturer\n8. Legal Affairs Manager\n",
+         "2-column list read across the columns; rewritten in order as the page shows it"),
+        ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, applicant's, University's)"),
+    ],
     # PhD in Public Law course descriptions: PPL704 "Advanced Studies in Media
     # Legislation" is printed with the PhD in Business Administration's PBA733
     # Insurance and Risk Management description (condensed - insurance,
