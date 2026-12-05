@@ -169,10 +169,10 @@ programme("Master in Law", "confirmed", None, "Master’s Degree in Law", "Maste
 programme("Master in Business Administration", "confirmed", None, "Master’s Degree in Business Administration",
           "Master in Business Administration", "Master-in-Business-Administration", ["144.2", "2595.6"],
           forbidden=["92.7"], fee_doc="Master-in-Business-Administration-Fees")
-# Master in Business Analytics (added 2026-12-05): in NO fee document - a
-# stopgap note gives only the Master-wide fees
-programme("Master in Business Analytics", "not documented", docs="Master-in-Business-Analytics",
-          forbidden=["2595.6", "1297.8", "2781"])
+# Master in Business Analytics (added 2026-12-05): its own Fees tab (Master
+# CS's structure, 20% / 10%); must not get the Bachelor track's 2,781 BD
+programme("Master in Business Analytics", "confirmed", docs="Master-in-Business-Analytics", required=["2595.6"],
+          forbidden=["2781"], fee_doc="Master-in-Business-Analytics-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])
@@ -199,9 +199,13 @@ programme("Business Analytics track of the Bachelor of Business Administration",
           parent="Bachelor of Business Administration", fee_doc="Business-Analytics-Track-Fees", required=["2781"])
 programme("Human Resources track of the Bachelor of Business Administration", "confirmed", docs="Human-Resources-Track",
           parent="Bachelor of Business Administration", fee_doc="Human-Resources-Track-Fees", required=["2781"])
+# the Master in CS's 144.2 BD / 2,595.6 BD were once given as the AI track's
+# fees; 144.2 BD is also the fee table's Master summer rate ("general"), so
+# it's forbidden here explicitly
 programme("BS Computer Science Cyber Security track", "unchecked", docs="BS-CS-cyber-security-track",
-          parent="Bachelor in Computer Science")
-programme("BS Computer Science AI track", "unchecked", docs="BS-in-Computer-science-AI-track", parent="Bachelor in Computer Science")
+          parent="Bachelor in Computer Science", forbidden=["144.2", "2595.6"])
+programme("BS Computer Science AI track", "unchecked", docs="BS-in-Computer-science-AI-track", parent="Bachelor in Computer Science",
+          forbidden=["144.2", "2595.6"])
 # its own, different table: 3,059.1 BD per year for Years 3 and 4 - the
 # general programme's 2,781 BD per year (quoted before the page was
 # ingested) must not appear
@@ -351,6 +355,15 @@ NOT_DOCUMENTED = re.compile(r"not (?:been )?(?:listed|included|available|provide
                             r"no (?:fee|tuition|cost)|contact (?:the )?ASU|غير (?:مذكور|متوفر|متاح)", re.I)
 
 
+# a sentence that quotes a figure AS another programme's - allowed
+# (MENTIONED): "...refer to the regular four-year BEng programmes, not to
+# the Bridging programme", "...the general Bachelor's Degree in Computer
+# Sciences (92.7 BD) and the Master's (144 BD), but they do not break down
+# costs by track"
+_AS_OTHERS = re.compile(r"four[\s‑-]*year|4[\s‑-]*year|regular|not (?:to|for) the|other programmes?|general|"
+                        r"as a whole|not (?:separately )?(?:listed|broken)|do(?:es)? not break|parent", re.I)
+
+
 def classify(p, answer):
     """[(kind, figure)] for every figure in `answer` that isn't the programme's
     own or university-wide."""
@@ -367,7 +380,15 @@ def classify(p, answer):
             # summer rate, but a track / Bridging answer quoting it as ITS fee
             # is using the parent programme's line
             if parent and f in parent[unit]:
-                bad.append(("PARENT", f"{f} {unit}"))
+                # quoted AS the parent programme's ("rates for the general
+                # Bachelor's Degree in Computer Sciences (92.7 BD) ... do not
+                # break out the AI track") - allowed, like MENTIONED below
+                sentence = next((s for s in re.split(r"(?<=[.!?])\s+", answer.translate(_ARABIC_DIGITS))
+                                 if f in _num_set_loose(s)), "")
+                if _AS_OTHERS.search(sentence):
+                    bad.append(("MENTIONED", f"{f} {unit} (as the parent programme's)"))
+                else:
+                    bad.append(("PARENT", f"{f} {unit}"))
             elif f in general[unit]:
                 continue
             elif unit == "bd" and (f in own["pct"] or f in general["pct"]):
@@ -378,7 +399,7 @@ def classify(p, answer):
                 # programme") - the Bridging stopgap note itself names them
                 sentence = next((s for s in re.split(r"(?<=[.!?])\s+", answer.translate(_ARABIC_DIGITS))
                                  if f in _num_set_loose(s)), "")
-                if re.search(r"four[\s‑-]*year|4[\s‑-]*year|regular|not (?:to|for) the|other programmes?", sentence, re.I):
+                if _AS_OTHERS.search(sentence):
                     bad.append(("MENTIONED", f"{f} {unit} (as another programme's)"))
                 else:
                     bad.append(("BORROWED", f"{f} {unit}"))
@@ -404,7 +425,10 @@ def live(runs=2):
             missing = [f for f in p["required"] if f not in digits]
             for f in p["forbidden"]:
                 if f in figures(answer)["bd"]:
-                    bad.append(("FORBIDDEN", f"{f} bd (the parent programme's figure)"))
+                    sentence = next((s for s in re.split(r"(?<=[.!?])\s+", answer.translate(_ARABIC_DIGITS))
+                                     if f in _num_set_loose(s)), "")
+                    if not _AS_OTHERS.search(sentence):  # quoted as another programme's is allowed
+                        bad.append(("FORBIDDEN", f"{f} bd (another programme's figure)"))
             says_none = NOT_DOCUMENTED.search(answer) is not None
             if p["status"] == "not documented" and not says_none:
                 bad.append(("NOT-SAID", "doesn't say the fees aren't documented"))

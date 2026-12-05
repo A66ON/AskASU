@@ -1602,6 +1602,12 @@ _OWN_FEE_DOCUMENTS = [
     ("Master in Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
      "Master-in-Law-Fees", "Master in Law - ", "Master in Law",
      "the Master in Computer Science - its 20% / 10% partial scholarships are on that programme's page only"),
+    # the Master in Business Analytics' own Fees tab (its name contains the
+    # Bachelor track's "business analytics" - the track's trigger excludes
+    # "master"); replaces chat.ask()'s "tuition not listed" stopgap
+    ("Master in Business Analytics", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+analytics\b",
+     "Master-in-Business-Analytics-Fees", "Master in Business Analytics - ", "Master in Business Analytics",
+     "the Bachelor's Business Analytics track (92.7 BD per credit hour, 2,781 BD per year, 30% / 15% tiers)"),
     # the MBA's own Fees tab: same as the Master in Law's
     ("Master in Business Administration",
      r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b",

@@ -17,10 +17,12 @@ lines), -Study-Plan (one image-only page, transcribed), -Course-Descriptions
     Bachelor's Business Analytics TRACK (routing, fee lines, semester plan);
     its codes start with MBA but "MBA" means the Master in Business
     Administration.
-  - Fees: NOT in any document (no fee table / Handbook / ADMIN-17 row, no
-    fee section in the brochure) - a stopgap note gives only the Master-wide
-    fees. Its website Fees tab (144.2 BD, 2,595.6 BD/year, 20% / 10%) is not
-    ingested.
+  - Fees: not in the fee table / Handbook / ADMIN-17 or the brochure; its
+    website Fees tab is transcribed (2026-12-05): 144.2 BD per credit hour,
+    1,297.8 BD per semester, 2,595.6 BD per year, 250 BD registration, 20%
+    (ASU graduates) / 10% (others) first semester only, summer 144.2 BD x
+    max 6 + 125 BD, plus notes (36 credit hours only, no re-registration /
+    remedial courses).
 """
 import os
 import re
@@ -87,14 +89,16 @@ def deterministic():
     check(any("Career Paths" in c["text"] and c["source"].startswith(MBAN) for c in top), "career question gets Career Paths")
 
     print("Fees")
-    check(not r.programme_fee_lines("How much does the Master in Business Analytics cost?"),
-          "no fee lines (not the track's, not the MBA's)")
+    # its own website Fees tab (screenshot, transcribed 2026-12-05)
+    lines = dict((l, x) for l, x, *_ in r.programme_fee_lines("How much does the Master in Business Analytics cost?"))
+    text = " ".join(lines.get("Master in Business Analytics", []))
+    check(list(lines) == ["Master in Business Analytics"] and all(x in text for x in (
+        "fees per credit hour: 144.2 BD", "first semester: 1,297.8 BD", "per year: 2,595.6 BD", "registration fees: 250 BD",
+        "FIRST SEMESTER ONLY", "20% for graduates of ASU", "10% for other applicants", "36 credit hours only")),
+        "own fee lines: 144.2 / 1,297.8 / 2,595.6 BD, 250 BD, 20% / 10% first semester only, the extra notes")
     check([l for l, *_ in r.programme_fee_lines("How much does the Business Analytics track cost?")] == ["Business Analytics Track"],
           "the track's fee lines unchanged")
-    fee_sources = "\n".join(d["text"] for d in r._document_texts()
-                            if d["source"].startswith(("All-Programmes", "Student-Handbook", "ADMIN-17", "Master-in-Business-Analytics")))
-    check(not re.search(r"(?i)master[^\n]{0,30}business analytics[^\n]{0,60}\d+\.\d+ ?BD", fee_sources),
-          "no fee figure for it in any document (known gap)")
+    check(round(144.2 * 9, 2) == 1297.8 and round(1297.8 * 2, 2) == 2595.6, "arithmetic: 144.2 x 9 = 1,297.8, x 2 = 2,595.6")
 
 
 def live(runs=3):
@@ -119,8 +123,9 @@ def live(runs=3):
         "PGCert early exit after 12 credit hours")
     ask("What is MABA607?", lambda a: re.search(r"big data", a, re.I), "MABA607 -> Big Data Analytics and Applications")
     ask("How much does the Master in Business Analytics cost?",
-        lambda a: re.search(r"not (?:listed|included|provided|available|in the)|do(?:es)? not (?:include|list|contain|provide)", a, re.I)
-        and not re.search(r"2[,\s]?595|1[,\s]?297|2[,\s]?781|92\.7|\b(?:20|10)\s?%", a), "fees: not listed, nothing borrowed")
+        lambda a: all(x in re.sub(r"[\s, ]", "", a) for x in ("2595.6", "250"))
+        and re.search(r"\b20\s?%", a) and re.search(r"\b10\s?%", a) and not re.search(r"2[,\s]?781|92\.7", a),
+        "fees: 2,595.6 BD/year, 250 BD, 20% / 10% - nothing from the Bachelor track")
     ask("How many credit hours is the thesis in the Master in Business Analytics?",
         lambda a: re.search(r"\b9\b|nine", a, re.I), "thesis: 9 credit hours")
     ask("What career paths does the Master in Business Analytics lead to?",

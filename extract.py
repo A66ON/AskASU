@@ -906,6 +906,11 @@ STANDALONE_TRANSCRIPTIONS = {
     # Law's - same tuition, no scholarship section
     "Master-in-Business-Administration-Fees-ASU-Website.txt":
         "data/transcriptions/Master-in-Business-Administration-Fees-ASU-Website.txt",
+    # the Master in Business Analytics' Fees tab (screenshot, 2026-12-05):
+    # Master CS's structure (20% / 10% scholarships) plus extra notes; the
+    # summer line is partly hidden in the screenshot
+    "Master-in-Business-Analytics-Fees-ASU-Website.txt":
+        "data/transcriptions/Master-in-Business-Analytics-Fees-ASU-Website.txt",
 }
 
 
