@@ -159,10 +159,11 @@ programme("Bachelor in Accounting and Finance", "confirmed", r"Bachelor in Accou
 programme("Master in Computer Science", "confirmed", r"Master in Computer Science", "Master’s Degree in Computer Science",
           "Master in Computer Science", "Master-Computer-Science", ["2595.6"],
           fee_doc="Master-Computer-Science-Fees")  # its own Fees tab: + 250 BD registration, 20% / 10%
-# Master in Law (added 2026-12-05): Handbook 5.1.2 / ADMIN-17 rate only; the
-# Master in CS's yearly total and scholarships must not be borrowed
+# Master in Law (added 2026-12-05): its own Fees tab - same tuition as the
+# Master in CS, no scholarships (the 20% / 10% is checked in
+# check_master_in_law.py)
 programme("Master in Law", "confirmed", None, "Master’s Degree in Law", "Master in Law (Public Law Track",
-          "Master-in-Law", ["144.2"], forbidden=["2595.6", "1297.8"])
+          "Master-in-Law", ["144.2", "2595.6"], fee_doc="Master-in-Law-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])

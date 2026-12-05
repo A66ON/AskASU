@@ -92,7 +92,8 @@ def live(runs=3):
         digits = re.sub(r"[\s,  ]", "", answer)
         borrowed = [f for f in ("6750", "7560", "6480") if f in digits]
         contrast = re.search(r"4.year|four.year|regular", answer, re.I) is not None
-        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee",
+        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee|"
+                                 r"do(?:es)? not (?:include|have|list|contain|provide) (?:a |any )?fee",
                                  answer, re.I) is not None
         ok = says_missing and (not borrowed or contrast)
         check(ok, f"fees: 'not in the documents', no 4-year BEng figures as its own - run {run + 1}")

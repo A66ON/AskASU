@@ -95,7 +95,8 @@ def live(runs=3):
         # mentioning the 4-year figures is fine if the answer says they're the
         # 4-year programmes' ("The fee tables you have show the 4-year BEng...")
         contrast = re.search(r"4.year|four.year|regular", answer, re.I) is not None
-        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee",
+        says_missing = re.search(r"not (?:listed|included|available|provided|in the)|isn['’]?t (?:listed|included)|no fee|"
+                                 r"do(?:es)? not (?:include|have|list|contain|provide) (?:a |any )?fee",
                                  answer, re.I) is not None
         ok = says_missing and (not borrowed or contrast)
         check(ok, f"fees: 'not in the documents', no 4-year BEng figures as its own - run {run + 1}")

@@ -16,11 +16,10 @@ doesn't take two context slots per chunk. Points this checks:
     Thesis (9 credit hours).
   - "10 Courses + Applied Project" is only named - no code, credit hours or
     description: "not described".
-  - Fees: the brochure has none. Handbook 5.1.2 (= ADMIN-17): 144.2 BD per
-    credit hour, 36 credit hours; the university-wide Master fees (250 BD
-    registration, summer 144.2 BD x max 6 + 125 BD). No yearly total and no
-    scholarships in any document - the Master in CS's 2,595.6 BD / 1,297.8 BD
-    and 20% / 10% must not be borrowed.
+  - Fees: the brochure has none; its own website Fees tab (transcribed
+    2026-12-05): 144.2 BD per credit hour, 1,297.8 BD per semester, 2,595.6 BD
+    per year, 250 BD registration, summer 144.2 BD x max 6 + 125 BD, and NO
+    scholarships - the Master in CS's 20% / 10% must not be borrowed.
   - Routing: "Master in Law" is its own programme; its Public Law path is not
     the PhD in Public Law.
 """
@@ -104,10 +103,15 @@ def deterministic():
     print("Fees")
     lines = dict((l, x) for l, x, *_ in r.programme_fee_lines("How much does the Master in Law cost?"))
     text = " ".join(lines.get("Master in Law", []))
-    check(list(lines) == ["Master in Law"] and "144.200 BD, 36 credit hours" in text and "BHD 250" in text
-          and "BHD 125" in text and "maximum hours to register is 6" in text,
-          "fee lines: 144.2 BD x 36 h + the Master-wide 250 / 125 BD and summer max 6")
-    check("2595.6" not in text and "1297.8" not in text and "%" not in text, "no yearly total / scholarships in its lines")
+    # its own Fees tab (website screenshot, 2026-12-05) replaces the
+    # Handbook-based fallback lines
+    check(list(lines) == ["Master in Law"] and all(x in text for x in (
+        "fees per credit hour: 144.2 BD", "first semester: 1,297.8 BD", "second semester: 1,297.8 BD",
+        "per year: 2,595.6 BD", "registration fees: 250 BD", "maximum 6 credit hours", "125 BD")),
+        "fee lines from its own page: 144.2 / 1,297.8 x 2 / 2,595.6 BD, 250 BD, summer max 6 + 125 BD")
+    check("lists NO scholarships" in text and "%" not in text.split("unlike")[0],
+          "own page: no scholarships (the Master in CS's 20% / 10% only named as NOT this programme's)")
+    check(round(144.2 * 9, 2) == 1297.8 and round(1297.8 * 2, 2) == 2595.6, "arithmetic: 144.2 x 9 = 1,297.8, x 2 = 2,595.6")
 
 
 def live(runs=3):
@@ -140,8 +144,8 @@ def live(runs=3):
                             r"do(?:es)? not (?:provide|include|give|describe|specify)", a, re.I),
         "Applied Project: not described")
     ask("How much does the Master in Law cost?",
-        lambda a: "144.2" in digits(a) and "250" in digits(a)
-        and not re.search(r"2595\.6|1297\.8|\b(?:20|10)\s?%", digits(a) + " " + a), "fees: 144.2 BD + 250 BD, nothing borrowed")
+        lambda a: all(x in digits(a) for x in ("2595.6", "250")) and not re.search(r"\b(?:20|10)\s?%", a),
+        "fees: 2,595.6 BD/year + 250 BD registration, no scholarship borrowed")
     ask("Are there scholarships for the Master in Law?",
         lambda a: not re.search(r"\b(?:20|10)\s?%", a), "scholarships: none invented")
     ask("In which semester do I take ML631 in the Master in Law?",

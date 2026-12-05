@@ -819,6 +819,10 @@ STANDALONE_TRANSCRIPTIONS = {
     # = 1,297.8 per semester, x 2 = 2,595.6 (= the fee table); adds the 250 BD
     # registration and the 20% / 10% scholarships the fee table calls "N/A"
     "Master-Computer-Science-Fees-ASU-Website.txt": "data/transcriptions/Master-Computer-Science-Fees-ASU-Website.txt",
+    # Master in Law's Fees tab (screenshot, 2026-12-05): same tuition as the
+    # Master in CS (144.2 x 9 = 1,297.8 per semester, x 2 = 2,595.6) but NO
+    # scholarship section
+    "Master-in-Law-Fees-ASU-Website.txt": "data/transcriptions/Master-in-Law-Fees-ASU-Website.txt",
 }
 
 

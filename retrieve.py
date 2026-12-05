@@ -1448,14 +1448,12 @@ _PROGRAMME_FEES = [
     ("Bachelor in Computer Science", r"\bbachelor(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+computer\s+science\b"
      r"(?!.*\b(?:cyber|ai\s+track|bridging)\b)",
      "Bachelor in Computer Science", "Bachelor’s Degree in Computer Sciences", None),
-    # Master in Law (added 2026-12-05): Handbook 5.1.2 (= ADMIN-17) gives its
-    # rate and credit hours only; the fee table doesn't list it, and its
-    # brochure has no fee section. The Master in CS's own fee page has a
-    # yearly total and 20% / 10% scholarships - not this programme's.
+    # Master in Law (added 2026-12-05): Handbook 5.1.2 (= ADMIN-17) rate and
+    # credit hours. A FALLBACK only - its own Fees tab (_OWN_FEE_DOCUMENTS)
+    # replaces these lines whenever it's ingested.
     ("Master in Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
      None, "Master’s Degree in Law",
-     "the Master in Computer Science - its 2,595.6 BD per year, 1,297.8 BD per semester and 20% / 10% "
-     "scholarships are printed for that programme only"),
+     "the Master in Computer Science - its 20% / 10% partial scholarships are printed for that programme only"),
     ("Bachelor in Law (Arabic-taught)", r"\bbachelor(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
      None, "Bachelor’s Degree in Law",
      "the LLB (Hons) Law - its 160 BD per credit hour, 147 credit hours, 6,240 / 5,760 BD per year and its "
@@ -1493,6 +1491,11 @@ _OWN_FEE_DOCUMENTS = [
     ("Master in Computer Science", r"\bmaster(?:'s|’s)?\s+(?:degree\s+)?(?:in|of)\s+computer\s+science\b",
      "Master-Computer-Science-Fees", "Master in Computer Science - ", "Master in Computer Science",
      "the Bachelor's programmes (92.7 BD per credit hour, 2,781 BD per year and their high-school-average tiers)"),
+    # its own Fees tab: same tuition as the Master in CS, NO scholarships -
+    # the Master in CS's 20% / 10% must not be borrowed
+    ("Master in Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+laws?\b",
+     "Master-in-Law-Fees", "Master in Law - ", "Master in Law",
+     "the Master in Computer Science - its 20% / 10% partial scholarships are on that programme's page only"),
 ]
 
 _PHD_QUESTION = re.compile(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", re.I)

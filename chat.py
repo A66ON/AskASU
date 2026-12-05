@@ -914,6 +914,14 @@ def ask(question, client, history=None, current_topic=""):
         if has_annual_total:
             note += ("Quote the per-annum figure and scholarship tiers exactly as written. Do not multiply "
                      "or add them into a total for several years or the whole degree.")
+            # a programme's own fee page: give all of it - asked "How much does
+            # the Master in Law cost?", answers gave only the yearly total
+            # (3 of 3), dropping the per-credit-hour rate and the 250 BD
+            # registration fee
+            if any(" fee page: " in line for line in lines):
+                note += (" Give every figure on the page: the fee per credit hour, the per-semester and "
+                         "per-year fees, any registration fee, the scholarships (or that none are listed) "
+                         "and the summer-term terms.")
         else:
             note += ("The documents give no yearly or total fee for this programme - only the fee per credit "
                      "hour and the number of credit hours. Say that, and do not multiply them into a yearly "
