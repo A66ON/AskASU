@@ -103,7 +103,7 @@ def live(runs=3):
                 print("        answer was:", " ".join(answer.split()))
 
     ask("What are the compulsory courses in the Master of Accounting and Finance?",
-        lambda a: all(c in a.replace(" ", "") for c in ("BA602", "MAF603", "MAF631", "MAF653", "MAF691")),
+        lambda a: all(c in re.sub(r"\s", "", a) for c in ("BA602", "MAF603", "MAF631", "MAF653", "MAF691")),
         "compulsory: version A in full, version B's MAF691 mentioned")
     ask("What is Research Methods in the Master of Accounting and Finance?",
         lambda a: "MAF691" in a.replace(" ", "") and re.search(r"not (?:been )?(?:described|confirmed|included|provided)", a, re.I),

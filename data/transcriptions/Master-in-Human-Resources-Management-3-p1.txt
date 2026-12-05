@@ -1,0 +1,29 @@
+Master in Human Resources Management - Study Plan, year-by-year schedule (taught in Arabic; 2 years, 36 credit hours).
+Each line is one row of the plan: year, semester, course code, course title, credit hours, prerequisite where printed, and NQF credit / level.
+A "programme elective" row is not a course: the student chooses one course from the Programme Elective Courses list (7 courses) for each such row. The Thesis track has 2 elective slots (6 credit hours), the Applied Project track 3 (9 credit hours).
+Two tracks share Year 1 and Year 2 First Semester (9 courses, 27 credit hours) and differ in Year 2 Second Semester: Thesis track = HR698 Thesis; Applied Project track = one more elective + HR697 Applied Project.
+SOURCE INCONSISTENCY (ASU's documents, left as printed - not reconciled): this study plan and the programme's course-description file use mostly DIFFERENT course codes. The course descriptions describe BA601, HR631, HR633, HR635, HR637, HR638, HR639, HR644, HR699 Thesis, BA654, BA661, HR640, HR641, HR642, HR643, HR691; this plan's BA602, BA603, HR632, HR645, HR692, HR698, HR697, BA663, BA653, HR646, HR647 are not in that file. Codes in both: HR637, HR691, HR635, HR643, BA654.
+
+Year 1, Semester 1: BA602 Research Methods - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 1: BA603 Data Analytics and Decision Making - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 1: HR632 Labor laws and civil service regulations - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 2: HR637 International Human Resource Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 2: HR645 Compensation and Performance Management in HRM - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 1, Semester 2: programme elective slot (1) - 3 credit hours, any one course from the Programme Elective Courses list (NQF credit 12, NQF level 9)
+Year 2, Semester 1: HR691 Special Topics in Human Resource Management - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 2, Semester 1: programme elective slot (2) - 3 credit hours, any one course from the Programme Elective Courses list (NQF credit 12, NQF level 9)
+Year 2, Semester 1: HR692 Human Resource Management Strategies - 3 credit hours, no prerequisite (NQF credit 12, NQF level 9)
+Year 2, Semester 2 (Thesis Track): HR698 Thesis - 9 credit hours, prerequisite 21 Credit Hours (NQF credit 36, NQF level 9)
+Year 2, Semester 2 (Applied Project Track): programme elective slot (3) - 3 credit hours, any one course from the Programme Elective Courses list (NQF credit 12, NQF level 9)
+Year 2, Semester 2 (Applied Project Track): HR697 Applied Project - 6 credit hours, prerequisite 24 Credit Hours (NQF credit 24, NQF level 9) (no description in any document)
+
+Programme Elective Courses - each course 3 credit hours, no prerequisite, NQF credit 12, NQF level 9:
+Elective: BA654 Leadership and Organizational Behavior
+Elective: BA663 Innovation and Entrepreneurship
+Elective: BA653 Business Ethics
+Elective: HR635 Employment Relations and Practices
+Elective: HR643 Negotiation Management
+Elective: HR646 Digital Human Resource Management
+Elective: HR647 Modern Managerial Communications
+
+Totals: Thesis track 27 + 9 = 36 credit hours; Applied Project track 27 + 3 + 6 = 36 credit hours.

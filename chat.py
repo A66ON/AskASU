@@ -20,6 +20,7 @@ from retrieve import (
     programmes_printing_code,
     MASTER_LAW_SHARED_STATUS,
     POLITICAL_MASTERS_SHARED_STATUS,
+    HRM_PLAN_MBA_CODES,
     undescribed_business_management_modules,
     undescribed_modules,
     programme_module_warning,
@@ -338,7 +339,10 @@ International Relations" (taught in Arabic, codes like POL611 / INT611) - not th
 Bachelor in Political Science. A master's in political science (ماجستير العلوم السياسية) \
 is the "Master in Political Science" (taught in Arabic, codes POL611-POL699) - a different \
 programme from both the Master in International Relations and the Bachelor in Political \
-Science. Name the one the student means; if they don't say which, \
+Science. A master's in human resources management (ماجستير إدارة الموارد البشرية) is \
+the "Master in Human Resources Management" (taught in Arabic, codes like HR637 / BA602) - \
+not the Bachelor of Business Administration's Human Resources track and not the MBA. \
+Name the one the student means; if they don't say which, \
 keep "PhD" without guessing. Otherwise "Bachelor of Business Administration" means \
 the general programme.
 
@@ -841,6 +845,8 @@ def ask(question, client, history=None, current_topic=""):
     maf_named = re.search(r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+accounting\s*(?:and|&)\s*finance\b",
                           search_query, re.I)
     maf_codes = asked_codes & {"BA 602", "BA 603", "MAF 691", "MAF 604", "MAF 658"}
+    hrm_named = re.search(r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+human\s+resources?\s+management\b|"
+                          r"\bmaster(?:'s|’s|s)?\s+(?:in|of)\s+hrm?\b", search_query, re.I)
     if (maf_named and (maf_codes or re.search(
             r"\b(?:research|data\s+analytics|statistics|electives?|courses?|subjects?|structure|study\s+plan|plan|"
             r"semesters?|years?|compulsory|required|thesis|applied\s+project|project)\b", search_query, re.I))) \
@@ -877,13 +883,28 @@ def ask(question, client, history=None, current_topic=""):
             "for this programme; its course descriptions describe MAF691 instead (summarise MAF691's "
             "description), which may be the intended course - not confirmed."
         )
+    elif hrm_named and asked_codes & HRM_PLAN_MBA_CODES:
+        # Master in Human Resources Management (added 2026-12-05): its study
+        # plan lists the MBA's BA602 / BA603 / BA653 / BA663 (same code and
+        # title), its own course descriptions don't describe them (ASU's plan
+        # and descriptions use mostly different codes - left unreconciled,
+        # Omar's decision). Say where a description comes from.
+        codes = ", ".join(sorted(asked_codes & HRM_PLAN_MBA_CODES))
+        user_message += (
+            f"\n\nNote: {codes} is listed in the Master in Human Resources Management's study plan, but that "
+            "programme's own course descriptions do not describe it. The only description in the documents is "
+            "the Master in Business Administration's (same code and title). If you describe it, say the "
+            "description comes from the Master in Business Administration's documents, not the Master in Human "
+            "Resources Management's."
+        )
     elif not maf_named and asked_codes & {"BA 602", "BA 603"} and not re.search(
             r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+administration\b|\bmba\b", search_query, re.I):
         user_message += (
             "\n\nNote: BA602 / BA603 are Master in Business Administration courses (described in its documents). "
-            "The Master of Accounting and Finance's study plan also lists them, but that programme's own course "
-            "descriptions do not describe them. Answer for the Master in Business Administration, and if you "
-            "mention the Master of Accounting and Finance, say they are not described for it."
+            "The Master of Accounting and Finance's and the Master in Human Resources Management's study plans "
+            "also list them, but those programmes' own course descriptions do not describe them. Answer for the "
+            "Master in Business Administration, and if you mention the other two, say they are not described "
+            "for them."
         )
     # Course codes shared by the Master in Law and the Master in Commercial
     # Law with a different status in each (ML611, MCL620) - same idea as the

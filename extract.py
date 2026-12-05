@@ -506,6 +506,26 @@ SOURCE_TEXT_CORRECTIONS = {
         ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
         ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, master's, University's)"),
     ],
+    # Master in Human Resources Management brochure page 2 (text layer):
+    # 3-column Career Paths with wrapped items; guillemet apostrophes / quotes
+    "Master-in-Human-Resources-Management-1-2.pdf": [
+        ("1. Human Resources Manager 4. Labour Policy Consultant 7. Recruitment Manager\n"
+         "2. Organisational Development 5. Training & Development 8. Performance & Competencies\n"
+         "Consultant Manager Manager\n"
+         "3. Workforce Planning Manager 6. Compensation & Benefits 9. University Lecturer\nManager\n",
+         "1. Human Resources Manager\n2. Organisational Development Consultant\n3. Workforce Planning Manager\n"
+         "4. Labour Policy Consultant\n5. Training & Development Manager\n6. Compensation & Benefits Manager\n"
+         "7. Recruitment Manager\n8. Performance & Competencies Manager\n9. University Lecturer\n",
+         "3-column list with wrapped items read across the columns; rewritten in order as the page shows it"),
+        ("‹Good›", "'Good'", "quote marks extracted as guillemets"),
+        ("›s", "'s", "apostrophe extracted as a guillemet (Bachelor's, master's, University's)"),
+    ],
+    # Master in Human Resources Management course descriptions: the one
+    # heading written with an en dash (the glossary reads "CODE - Title")
+    "Master-in-Human-Resources-Management-4-7.pdf": [
+        ("HR638 – Motivations & Compensations Management", "HR638 - Motivations & Compensations Management",
+         "heading written with an en dash; the other 15 use a hyphen"),
+    ],
     # Master in Political Science course descriptions: one OCR slip
     "Master-of-Political-Science-4-7.pdf": [
         ("challenges posed by modemnity", "challenges posed by modernity", "OCR read 'rn' as 'mn'"),
@@ -754,6 +774,14 @@ TRANSCRIBED_PAGES = {
         1: "data/transcriptions/Master-of-Political-Science-3-p1.txt"},
     "Master-of-Political-Science-1-2.pdf": {
         1: "data/transcriptions/Master-of-Political-Science-1-2-p1.txt"},
+    # Master in Human Resources Management (added 2026-12-05): one image-only
+    # plan page (235 images); brochure page 1's sidebar and 5-rate
+    # statistics panel are interleaved, and the CIPD affiliation is only a
+    # logo (no text) - transcribed from the rendered page
+    "Master-in-Human-Resources-Management-3.pdf": {
+        1: "data/transcriptions/Master-in-Human-Resources-Management-3-p1.txt"},
+    "Master-in-Human-Resources-Management-1-2.pdf": {
+        1: "data/transcriptions/Master-in-Human-Resources-Management-1-2-p1.txt"},
 }
 
 def verify_study_plan_totals(transcription, label):
@@ -1033,6 +1061,11 @@ STANDALONE_TRANSCRIPTIONS = {
     # the Master in Commercial Law's Fees tab (screenshot, 2026-12-05): the
     # Master in Law's layout - no scholarship section
     "Master-in-Commercial-Law-Fees-ASU-Website.txt": "data/transcriptions/Master-in-Commercial-Law-Fees-ASU-Website.txt",
+    # the Master in Human Resources Management's Fees tab (screenshot,
+    # 2026-12-05): the Master in Law's layout - no scholarship section; the
+    # summer line is visible
+    "Master-in-Human-Resources-Management-Fees-ASU-Website.txt":
+        "data/transcriptions/Master-in-Human-Resources-Management-Fees-ASU-Website.txt",
     # the Master of Accounting and Finance's Fees tab (screenshot,
     # 2026-12-05): Master CS's structure (20% / 10%); summer line cut off
     "Master-of-Accounting-and-Finance-Fees-ASU-Website.txt":

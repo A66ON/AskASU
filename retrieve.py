@@ -272,6 +272,16 @@ def build_code_glossary():
             for m in re.finditer(r"(?m)^(?:Elective|Year \d, Semester \d(?: \([^)]*\))?): ([A-Z]{2,3})(\d{3}) "
                                  r"([^\n(]+?)(?= - | \(|$)", doc["text"]):
                 glossary[f"{m.group(1)} {m.group(2)}"] = m.group(3).strip()
+    # The Master in Human Resources Management's plan (a transcription) uses
+    # mostly different codes from its course descriptions (an unresolved ASU
+    # inconsistency, ingested as given): its plan-only codes (HR632, HR645,
+    # HR692, HR698, HR697, HR646, HR647) get their plan titles - gaps only,
+    # never overwriting a title from a description.
+    for doc in _document_texts():
+        if doc["source"].startswith("Master-in-Human-Resources-Management-3"):
+            for m in re.finditer(r"(?m)^(?:Elective|Year \d, Semester \d(?: \([^)]*\))?): ([A-Z]{2,3})(\d{3}) "
+                                 r"([^\n(]+?)(?= - | \(|$)", doc["text"]):
+                glossary.setdefault(f"{m.group(1)} {m.group(2)}", m.group(3).strip())
 
     _glossary_cache = glossary
     return glossary
@@ -726,6 +736,7 @@ _PROGRAM_LABEL_OVERRIDES = {
     # Master in Political Science (added 2026-12-05): -1-2 brochure ("Master
     # of Political Science"), -3 plan, -4-7 descriptions, -Fees website page
     "Master-of-Political-Science": "Master in Political Science",
+    "Master-in-Human-Resources-Management": "Master in Human Resources Management",
     "Mechanical-Engineering-Bridging": "BEng Hons Mechanical Engineering Bridging",
     "Architectural-Engineering-Bridging": "BEng Hons Architectural Engineering Bridging",
     "Electrical-Electronic-Engineering-Bridging": "BEng Hons Electrical and Electronic Engineering Bridging",
@@ -1329,6 +1340,23 @@ _KEYWORD_GUARANTEED_PHRASES = [
         re.compile(r"^Elective: |Year 1, Semester 1:", re.M),
         "Master-of-Political-Science-3",
     ),
+    # Master in Human Resources Management: Career Paths / entry requirements
+    # (TOEFL 450 is requirement 9); the plan / elective pool
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bhuman\s+resources?\s+management\b|.*\bhrm\b)"
+                   r"(?=.*\b(?:careers?|jobs?|work|employment|professions?|roles?|graduates?|entry|admission|admit|"
+                   r"requirements?|eligib\w*|apply|toefl|english|interview|recommendation|cipd|professional|"
+                   r"affiliat\w*|accredit\w*)\b)", re.I),
+        re.compile(r"Career Paths|Entry Requirements|TOEFL|CIPD"),
+        "Master-in-Human-Resources-Management-1-2",
+    ),
+    (
+        re.compile(r"(?=.*\bmaster)(?=.*\bhuman\s+resources?\s+management\b|.*\bhrm\b)"
+                   r"(?=.*\b(?:electives?|optional|choose|choice|courses?|study\s+plan|plan|tracks?|thesis|project|"
+                   r"semesters?|years?|credit|compulsory)\b)", re.I),
+        re.compile(r"^Elective: |Year 1, Semester 1:", re.M),
+        "Master-in-Human-Resources-Management-3",
+    ),
     # Master of Accounting and Finance brochure: entry requirement 9 (TOEFL
     # 450) is a headingless chunk; Career Paths
     (
@@ -1630,6 +1658,14 @@ _PROGRAMME_FEES = [
     ("Bachelor of Business Administration", r"^(?!.*\b(?:master|mba)\b).*\bbusiness\s+administration\b",
      None, "Bachelor’s Degree in Business Administration",
      "MIS / BAF / Computer Science - the 2,781 BD per year and their scholarship tiers are printed for those programmes only"),
+    # Master in Human Resources Management (added 2026-12-05): Handbook 5.1
+    # "Master's Degree in Human Resources Management" 144.2 x 36 (= ADMIN-17)
+    # + the Master-wide fees - a FALLBACK; its own Fees tab
+    # (_OWN_FEE_DOCUMENTS) replaces it
+    ("Master in Human Resources Management", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+human\s+resources?\s+management\b",
+     None, "Master’s Degree in Human Resources Management",
+     "the Bachelor of Business Administration's Human Resources track (92.7 BD per credit hour, 2,781 BD per year, "
+     "30% / 15%) or the Master in Computer Science's 20% / 10% partial scholarships"),
     # Master in Political Science (added 2026-12-05): Handbook 5.1 "Master's
     # Degree in Political Sciences" (= ADMIN-17) - a FALLBACK; its own Fees
     # tab (_OWN_FEE_DOCUMENTS) replaces it
@@ -1691,6 +1727,14 @@ _OWN_FEE_DOCUMENTS = [
     ("Master in Commercial Law", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+commercial\s+laws?\b",
      "Master-in-Commercial-Law-Fees", "Master in Commercial Law - ", "Master in Commercial Law",
      "the Master in Computer Science - its 20% / 10% partial scholarships are on that programme's page only"),
+    # the Master in Human Resources Management's own Fees tab (= the Master in
+    # Law's layout: no scholarships; summer line visible)
+    ("Master in Human Resources Management",
+     r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+human\s+resources?\s+management\b",
+     "Master-in-Human-Resources-Management-Fees", "Master in Human Resources Management - ",
+     "Master in Human Resources Management",
+     "the Master in Computer Science's 20% / 10% partial scholarships or the Bachelor of Business Administration's "
+     "Human Resources track (92.7 BD per credit hour, 2,781 BD per year, 30% / 15%)"),
     # the Master of Accounting and Finance's own Fees tab (20% / 10%; summer
     # line cut off in the screenshot - the Master-wide note is attached)
     ("Master of Accounting and Finance",
@@ -1793,7 +1837,8 @@ def programme_fee_lines(text):
         # the Master in Law: the university-wide Master fees apply (Handbook
         # 5.2.2 registration fees; the fee table's note on Master summer terms)
         if label in ("Master in Law", "Master in Business Administration", "Master in Commercial Law",
-                     "Master of Accounting and Finance", "Master in Political Science") and lines:
+                     "Master of Accounting and Finance", "Master in Political Science",
+                     "Master in Human Resources Management") and lines:
             for pattern in (r"BHD 250 registration fee for first and second semesters\.?",
                             r"BHD 125 registration fee for the summer semester\.?"):
                 m = re.search(pattern, handbook)
@@ -2198,6 +2243,10 @@ MASTER_LAW_SHARED_STATUS = {
 # Administrative Sciences' common POL backbone, stored per programme) whose
 # STATUS or PLACEMENT differs; POL611 / POL641 (compulsory, Year 1 S1 in
 # both) and POL644-646 (electives in both) match. From both study plans.
+# The Master in Human Resources Management's study plan lists these MBA
+# courses (same code and title); its own course descriptions don't describe
+# them - see chat.ask()
+HRM_PLAN_MBA_CODES = {"BA 602", "BA 603", "BA 653", "BA 663"}
 POLITICAL_MASTERS_SHARED_STATUS = {
     "POL 643": {"Master in Political Science": "compulsory (Year 2, First Semester)",
                 "Master in International Relations": "an elective (one of its 7 elective courses)"},
@@ -2218,7 +2267,8 @@ _DESIGN_FAMILY_PREFIXES = ("Bachelor-of-Interior-Design", "Bachelor-of-Graphic-D
 # titles ("Principles of Management" is BA101 in the Arabic-taught ones).
 _BUSINESS_FAMILY_PREFIXES = ("Bachelor-of-Business-Administration", "Business-Analytics-Track", "Human-Resources-Track",
                              "BA-Hons-Business-Managment", "PHD-in-Business-Administration",
-                             "Master-in-Business-Administration", "Master-in-Business-Analytics")
+                             "Master-in-Business-Administration", "Master-in-Business-Analytics",
+                             "Master-in-Human-Resources-Management")
 # The English-taught Bachelor in Accounting and Finance (ACF codes) and the
 # Arabic-taught Bachelor in Accounting (ACC codes): no shared codes, but the
 # names overlap ("bachelor in accounting" is inside "bachelor in accounting
@@ -2332,6 +2382,16 @@ _PROGRAM_FAMILIES = [
      "Human-Resources-Track", _BUSINESS_FAMILY_PREFIXES, True),
     # the MBA: specific (promote) - "Master in Business Administration" also
     # says "business administration", the generic Bachelor entry below
+    # Master in Human Resources Management (added 2026-12-05): its plan lists
+    # the MBA's BA602 / BA603 / BA653 / BA654 / BA663; not the Bachelor's
+    # Human Resources track ("human resources management track" is that
+    # track's keyword, and needs "track")
+    (("master in human resources management", "master of human resources management",
+      "master's in human resources management", "masters in human resources management",
+      "master's degree in human resources management", "master degree in human resources management",
+      "master in human resource management", "master of human resource management",
+      "master in hrm", "master's in hrm", "master in hr", "master's in hr"),
+     "Master-in-Human-Resources-Management", _BUSINESS_FAMILY_PREFIXES, True),
     (("master in business administration", "master of business administration", "master's in business administration",
       "masters in business administration", "master's degree in business administration",
       "master degree in business administration"),

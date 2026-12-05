@@ -192,6 +192,11 @@ programme("Master of Accounting and Finance", "confirmed", None, "Master’s Deg
 programme("Master in Political Science", "confirmed", None, "Master’s Degree in Political Sciences",
           "Master in Political Science", "Master-of-Political-Science", ["144.2", "2595.6"],
           forbidden=["92.7"], fee_doc="Master-of-Political-Science-Fees")
+# Master in Human Resources Management (added 2026-12-05): its own Fees tab
+# (no scholarships); must not get the Bachelor's HR track's 92.7 / 2,781 BD
+programme("Master in Human Resources Management", "confirmed", None, "Master’s Degree in Human Resources Management",
+          "Master in Human Resources Management", "Master-in-Human-Resources-Management", ["144.2", "2595.6"],
+          forbidden=["92.7", "2781"], fee_doc="Master-in-Human-Resources-Management-Fees")
 for phd, final in (("PhD in Business Administration", "18900"), ("PhD in Accounting", "18900"),
                    ("PhD in Public Law", "18630"), ("PhD in Private Law", "18630")):
     programme(phd, "confirmed", docs=phd.replace(" ", "-"), required=[final])
