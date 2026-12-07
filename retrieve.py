@@ -24,6 +24,13 @@ MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 # Matches course codes like "CSC 437", "CSC437", "ENG 111"
 CODE_PATTERN = re.compile(r"\b([A-Z]{2,4})\s?-?\s?(\d{3,4})\b")
 
+# PhD / doctorate, singular or plural. Every PhD regex used to be singular
+# ("\bphd\b"), so "what phds are available to take" named no programme and
+# got whichever PhD chunks scored into the top 5 - one or two of the four
+# (2026-12-07).
+PHD_WORDS_PATTERN = r"(?:phds?|ph\.?\s?d\.?s?|doctorates?|doctoral|doctor\s+of\s+philosophy)"
+PHD_WORDS = re.compile(r"\b" + PHD_WORDS_PATTERN + r"(?![a-z])", re.I)
+
 # Matches a course-heading line like "CSC 241 - Scientific Research Methods" or
 # "CSC426-Graduation Project 2". Anchored to a line start/end (via MULTILINE
 # and the trailing lookahead) so it can't span across a line break and latch
@@ -1389,7 +1396,7 @@ _KEYWORD_GUARANTEED_PHRASES = [
 # split: asked "Which elective courses can I choose?" about the Business
 # Administration PhD, the model said the list wasn't in the material, 2 of
 # 2), and its brochure's Career Paths / Entry Requirements page.
-_PHD = r"(?=.*\b(?:phd|ph\.d|doctorate|doctoral)\b)"
+_PHD = r"(?=.*\b" + PHD_WORDS_PATTERN + r"(?![a-z]))"
 # Which PhD a PhD question means: the one(s) whose subject it names, or ALL of
 # them if it names none. "accounting" counts only without "business
 # administration" ("Managerial Accounting in the PhD in Business
@@ -1763,7 +1770,7 @@ _OWN_FEE_DOCUMENTS = [
      "partial scholarships"),
 ]
 
-_PHD_QUESTION = re.compile(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", re.I)
+_PHD_QUESTION = PHD_WORDS
 _PHD_NAMES = {"PHD-in-Business-Administration": "PhD in Business Administration", "PhD-in-Accounting": "PhD in Accounting",
               "PhD-in-Public-Law": "PhD in Public Law", "PhD-in-Private-Law": "PhD in Private Law"}
 
@@ -2483,7 +2490,7 @@ def _detect_program_prefix(text):
     # which keyword lists can't express - and "bridging" alone is CS
     # Bridging, "civil engineering" alone the main Civil programme
     # PhD: which of the two (or both, if the question names neither subject)
-    if re.search(r"\b(?:phd|ph\.d|doctorate|doctoral|doctor of philosophy)\b", lowered):
+    if PHD_WORDS.search(lowered):
         phds = tuple(p for p, subject in _PHD_SUBJECT.items() if re.search(r"^" + subject, lowered))
         if phds:
             return phds, _PHD_FAMILY_PREFIXES, True
@@ -2818,6 +2825,99 @@ def graduation_project_examples(question):
         return []
     return [c for c in load_all_chunks() if c["source"].startswith("Bachelor-Computer-Science-7-20")
             and "(Prerequisite: CSC241&90 credit hours)" in c["text"]]
+
+
+# "What degrees / programmes / PhDs are available?" The only list the
+# retriever had was a keyword rule pulling the Student Handbook's 5.1 tuition
+# table ("Bachelor's / Master's Degree in ..."), which predates the PhDs and
+# several newer programmes (Master in Business Analytics, International
+# Relations, the CS and Business Administration tracks, the Bridging
+# programmes): "what degrees are available?" listed no PhD, and "what phds
+# are available to take" named one or two of the four (2026-12-07). The
+# catalogue below is built from the programmes that actually have documents
+# in the corpus, so a newly ingested programme is listed automatically (by
+# its label until it gets a display name here).
+_CATALOGUE_NAMES = {
+    "Bachelor Computer Science": ("Bachelor", "Bachelor in Computer Science (English)"),
+    "Bachelor of Computer Science AI Track": ("Bachelor", "BS Computer Science - Artificial Intelligence track (English)"),
+    "Bachelor of Computer Science Cyber Security": ("Bachelor", "BS Computer Science - Cyber Security track (English)"),
+    "Bachelor Computer Science Bridging": ("Bachelor", "Bachelor in Computer Science - Bridging Programme (English; for diploma / associate-degree holders)"),
+    "Bachelor in Management Information Systems": ("Bachelor", "Bachelor in Management Information Systems (English)"),
+    "Bachelor in Accounting and Finance": ("Bachelor", "Bachelor in Accounting and Finance (English)"),
+    "Bachelor of Accounting": ("Bachelor", "Bachelor in Accounting (Arabic)"),
+    "Bachelor of Business Administration": ("Bachelor", "Bachelor in Business Administration (Arabic)"),
+    "Bachelor of Business Administration Business Analytics Track": ("Bachelor", "Bachelor in Business Administration - Business Analytics track (Arabic)"),
+    "Bachelor of Business Administration Human Resources Track": ("Bachelor", "Bachelor in Business Administration - Human Resources track (Arabic)"),
+    "Bachelor of Political Science": ("Bachelor", "Bachelor in Political Science (Arabic)"),
+    "Bachelor of Interior Design": ("Bachelor", "Bachelor in Interior Design (Arabic)"),
+    "Bachelor of Graphic Design": ("Bachelor", "Bachelor in Graphic Design (Arabic)"),
+    "Bachelor in Law AR": ("Bachelor", "Bachelor in Law (Arabic)"),
+    "LLB Hons Law": ("Bachelor", "LLB (Hons) Law (English; Dual Award with London South Bank University)"),
+    "BA Hons Business Management": ("Bachelor", "BA (Hons) Business Management (English; Dual Award with LSBU)"),
+    "BEng Hons Civil Engineering": ("Bachelor", "BEng (Hons) Civil Engineering (English; Dual Award with LSBU)"),
+    "BEng Hons Mechanical Engineering": ("Bachelor", "BEng (Hons) Mechanical Engineering (English; Dual Award with LSBU)"),
+    "BEng Hons Architectural Engineering": ("Bachelor", "BEng (Hons) Architectural Engineering (English; Dual Award with LSBU)"),
+    "BEng Hons Electrical and Electronic Engineering": ("Bachelor", "BEng (Hons) Electrical and Electronic Engineering (English; Dual Award with LSBU)"),
+    "BEng Hons Civil Engineering Bridging": ("Bachelor", "BEng (Hons) Civil Engineering - Bridging (English; Dual Award with LSBU)"),
+    "BEng Hons Mechanical Engineering Bridging": ("Bachelor", "BEng (Hons) Mechanical Engineering - Bridging (English; Dual Award with LSBU)"),
+    "BEng Hons Architectural Engineering Bridging": ("Bachelor", "BEng (Hons) Architectural Engineering - Bridging (English; Dual Award with LSBU)"),
+    "BEng Hons Electrical and Electronic Engineering Bridging": ("Bachelor", "BEng (Hons) Electrical and Electronic Engineering - Bridging (English; Dual Award with LSBU)"),
+    "Master Computer Science": ("Master", "Master in Computer Science (English)"),
+    "Master in Business Analytics": ("Master", "Master in Business Analytics (English)"),
+    "Master in Business Administration": ("Master", "Master in Business Administration (MBA) (Arabic)"),
+    "Master in Human Resources Management": ("Master", "Master in Human Resources Management (Arabic)"),
+    "Master of Accounting and Finance": ("Master", "Master of Accounting and Finance (Arabic)"),
+    "Master in Political Science": ("Master", "Master in Political Science (Arabic)"),
+    "Master in International Relations": ("Master", "Master in International Relations (Arabic)"),
+    "Master in Law": ("Master", "Master in Law (Arabic)"),
+    "Master in Commercial Law": ("Master", "Master in Commercial Law (Arabic)"),
+    "PhD in Business Administration": ("PhD", "PhD in Business Administration (Arabic)"),
+    "PhD in Accounting": ("PhD", "PhD in Accounting (Arabic)"),
+    "PhD in Public Law": ("PhD", "PhD in Public Law (Arabic)"),
+    "PhD in Private Law": ("PhD", "PhD in Private Law (Arabic)"),
+}
+_LEVEL_ORDER = ("Bachelor", "Master", "PhD")
+# a "list the programmes" question (the Handbook keyword rule's wording, plus
+# plural levels: "what phds / masters / bachelor's degrees are available")
+# (plural nouns only in the first branch: "What is the PhD in Accounting?" is
+# not a list question; "what phds / which programmes" is)
+ENUMERATION_QUESTION = re.compile(
+    r"\bmajors\b"
+    r"|\b(?:what|which|list|all|how\s+many)\b[^.?!]{0,30}\b(?:programs|programmes|degrees|phds|ph\.?d\.?s|doctorates|"
+    r"masters|master['’]?s\s+(?:programs|programmes|degrees)|bachelors|bachelor['’]?s\s+(?:programs|programmes|degrees)|"
+    r"specializations|specialisations)\b"
+    r"|\b(?:programs?|programmes?|degrees?|phds?|ph\.?d\.?s|doctorates?|masters|bachelors)\b[^.?!]{0,25}"
+    r"\b(?:available|offered|offer|exist|are\s+there)\b", re.I)
+
+
+def _catalogue_level(label):
+    if label in _CATALOGUE_NAMES:
+        return _CATALOGUE_NAMES[label]
+    level = "PhD" if label.startswith("PhD") else "Master" if label.startswith("Master") else "Bachelor"
+    return level, label
+
+
+def programme_catalogue():
+    """{level: [display names]} for every programme with documents in the corpus."""
+    labels = {_program_label(c["source"]) for c in load_all_chunks()
+              if not c["source"].startswith(_GENERAL_DOCUMENT_PREFIXES)}
+    catalogue = {level: [] for level in _LEVEL_ORDER}
+    for label in sorted(labels):
+        level, name = _catalogue_level(label)
+        catalogue[level].append(name)
+    return catalogue
+
+
+def levels_asked(question):
+    """The degree levels an enumeration question asks about (all three if none)."""
+    levels = []
+    if re.search(r"\bbachelor|\bundergraduate|\bLLB\b|\bBEng\b", question, re.I):
+        levels.append("Bachelor")
+    if re.search(r"\bmaster|\bMBA\b|\bpostgraduate", question, re.I):
+        levels.append("Master")
+    if PHD_WORDS.search(question) or re.search(r"\bpostgraduate", question, re.I):
+        levels.append("PhD")
+    return levels or list(_LEVEL_ORDER)
 
 
 def section_guaranteed_matches(question):

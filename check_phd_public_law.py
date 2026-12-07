@@ -138,7 +138,7 @@ def live(runs=3):
         check(ok, f"PRL701: Research Seminar in Comparative Law - run {run + 1}")
         if not ok:
             print("        answer was:", " ".join(answer.split()))
-    not_described = re.compile(r"not (?:been )?(?:described|provided|included|available|given)|no (?:course )?description|"
+    not_described = re.compile(r"not (?:been )?(?:described|provided|included|available|given)|no (?:detailed )?(?:course )?description|"
                                r"(?:does|do) not (?:provide|include|contain|give|describe|specify)|isn['’]?t described|"
                                r"none of [^.]* (?:provides?|describes?)|"
                                r"غير (?:مذكور|متوفر|متاح|موصوف|موضح)|لا (?:يوجد|توجد|يتوفر|تتوفر|تتضمن|تقدم|توفر)|ليس", re.I)

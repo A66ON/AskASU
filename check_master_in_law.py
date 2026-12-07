@@ -140,8 +140,8 @@ def live(runs=3):
         lambda a: all(c in a.replace(" ", "") for c in GROUPS["private path compulsory"]) and not re.search(r"PPL|PRL", a),
         "Private Law path compulsory courses (no PhD codes)")
     ask("What is the Applied Project in the Master in Law?",
-        lambda a: re.search(r"not (?:been )?(?:described|provided|included|available|given)|no (?:description|details)|"
-                            r"do(?:es)? not (?:provide|include|give|describe|specify)", a, re.I),
+        lambda a: re.search(r"not (?:been )?(?:described|provided|included|available|given|detailed)|no (?:description|details)|"
+                            r"do(?:es)? not (?:provide|include|give|describe|specify)|no course code", a, re.I),
         "Applied Project: not described")
     ask("How much does the Master in Law cost?",
         lambda a: all(x in digits(a) for x in ("2595.6", "250")) and not re.search(r"\b(?:20|10)\s?%", a),

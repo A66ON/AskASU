@@ -40,6 +40,9 @@ from retrieve import (
     named_programmes_in,
     asu_code_ownership_mismatches,
     undergraduate_only,
+    ENUMERATION_QUESTION,
+    programme_catalogue,
+    levels_asked,
     _program_label as program_label,
     _GENERAL_DOCUMENT_PREFIXES as GENERAL_DOCUMENT_PREFIXES,
 )
@@ -846,6 +849,26 @@ def ask(question, client, history=None, current_topic=""):
     # version - or a blend - in 5 of 5 runs, because most of the retrieved
     # text came from the other programme.
     asked_codes = {f"{m.group(1)} {m.group(2)}" for m in CODE_PATTERN.finditer(retrieval_question.upper())}
+    # "What degrees / PhDs / programmes are available?" - the complete list of
+    # programmes with documents in the corpus (retrieve.programme_catalogue),
+    # for the level(s) asked about. The only list the model had before was the
+    # Student Handbook's tuition table, which has no PhDs and misses newer
+    # programmes; "what phds are available to take" named 1-2 of the 4.
+    if ENUMERATION_QUESTION.search(retrieval_question):
+        catalogue = programme_catalogue()
+        levels = levels_asked(retrieval_question)
+        titles = {"Bachelor": "Bachelor's level (incl. the Dual Award (Hons) degrees, tracks and Bridging programmes)",
+                  "Master": "Master's", "PhD": "PhD (doctoral, 3 years, 54 credit hours each)"}
+        listing = "\n".join(f"{titles[level]} - {len(catalogue[level])}:\n" + "\n".join(f"- {name}" for name in catalogue[level])
+                            for level in levels if catalogue[level])
+        user_message += (
+            "\n\nNote: this is the COMPLETE list of ASU programmes in AskASU's documents for what was asked:\n"
+            f"{listing}\n"
+            "List every one of them (grouped by level), not a selection - do not stop at the programmes that "
+            "happen to appear in the context above. The Student Handbook's tuition table is an older list: it "
+            "has no PhD programmes and leaves out some newer ones, so don't treat it as complete. Do not add "
+            "programmes that are not in this list."
+        )
     # A module code that isn't in the programme the student named (2026-12-05
     # re-run, Q22: ASU_6_IGP - BEng Mechanical Engineering's - asked about
     # "in the BA (Hons) Business Management programme" was placed in BM's
