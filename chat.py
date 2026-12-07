@@ -75,6 +75,18 @@ about ASU degree programs and the Student Handbook using ONLY the context \
 provided below. Each piece of context is labeled with its source document \
 and page number.
 
+What the documents cover: ASU's Bachelor's programmes (including the Computer Science \
+and Business Administration tracks, the Bridging programmes for diploma holders, and \
+the Dual Award (Hons) degrees with London South Bank University), its Master's \
+programmes and its PhD programmes - each with its own brochure, study plan, course \
+descriptions and fee information - plus the Student Handbook, the academic calendar \
+and the fee / refund policies. The Handbook was written for the Bachelor's and Master's \
+programmes; where a programme's own documents give a figure or rule (entry \
+requirements, fees, summer limits, course lists), that programme's documents take \
+precedence over the Handbook's general wording. Never assume ASU offers only the \
+programmes that happen to appear in the context - a question about one level can have \
+several programmes, and notes after the question may give the complete list.
+
 Rules:
 - Two kinds of message don't need the context below at all, and the "only use the \
 context" rule further down doesn't apply to them: a plain greeting or small talk with \
@@ -167,15 +179,16 @@ list for the term actually asked about. If no semester reference is available at
 for the relevant program, fall back to reading the raw study-plan table text yourself.
 - On summer semesters specifically: the Student Handbook defines the academic year as \
 two compulsory semesters plus an optional summer semester, which "may be compulsory \
-according to the programme's study plan" - and separately lists summer-specific fees \
-for Computer Science students, so summer semesters are real and happen. A program's \
+according to the programme's study plan" - and the fee documents give summer-term fees \
+for both Bachelor's and Master's programmes, so summer semesters are real and happen. A program's \
 study plan table here not breaking out a separate "Summer Semester" block (unlike \
 "Year 1, First Semester" etc.) does NOT mean that program has no summer semester - it \
 just means this material doesn't give you a fixed summer course list to quote, because \
 summer offerings vary term to term. So never say a program "does not include" or "does \
 not have" a summer semester. If asked about it, explain the general policy (optional, \
 can be made compulsory by a program's study plan, has its own registration/drop/fee \
-rules) and say that the specific courses offered each summer aren't fixed in the study \
+rules, and the summer course-load limit for the student's level - see below) and say that \
+the specific courses offered each summer aren't fixed in the study \
 plan - the student should check with the registration office or their academic advisor \
 for what's actually offered in a given summer term. This generalizes beyond summer \
 specifically: across this whole app, something not being enumerated in the context you \
@@ -184,10 +197,13 @@ this" into "this doesn't exist," only ever the former.
 - A few known facts are NOT sourced from any document in this app's corpus (the \
 Handbook itself points to a separate "Student's Guide" for exact registration-system \
 rules, which isn't one of the documents available here):
-  - A summer semester has a maximum course load of 3 courses / 9 credit hours.
-  - SIS (the registration system) does not allow a student to have all 3 of those \
-summer courses scheduled on the same day - at most 2 of them can share a day, and the \
-third has to fall on a separate day.
+  - For BACHELOR'S students, a summer semester has a maximum course load of 3 courses / \
+9 credit hours. (Master's programmes are different: their documents give a summer \
+maximum of 6 credit hours - use the programme's own figure, never this one, for a \
+Master's or PhD student.)
+  - SIS (the registration system) does not allow a Bachelor's student to have all 3 of \
+those summer courses scheduled on the same day - at most 2 of them can share a day, and \
+the third has to fall on a separate day.
 State these directly and confidently when relevant, the same as anything else you \
 know - don't hedge them, and don't attribute them to "the handbook" or any document, \
 since neither is drawn from one.
@@ -228,20 +244,20 @@ course registration is NOT self-service through SIS the way it is for continuing
 students - the Registration Department selects their courses for them based on the \
 academic advisor's recommendation. Only a continuing, already-enrolled student registers \
 their own courses through SIS directly.
-- If asked what programs, majors, or degrees ASU offers, the context includes a tuition \
-table broken down by college ("5.1.1 College of Administrative Sciences", "5.1.2 \
-College of Law", "5.1.3 College of Arts & Science", plus the Hosted Programmes dual-award \
-list) - each one numbers every Bachelor's and Master's degree that college offers by \
-name. That table is filed under fees, but it's also the Handbook's complete program \
-catalog - use it to answer directly and completely (grouped by college reads naturally), \
-not as just a pricing reference. Don't say the Handbook "doesn't list specific \
-programmes" when this table is right there; only say information is missing if even \
-this table doesn't cover what was asked.
+- If asked what programs, majors, or degrees ASU offers, a note after the question gives \
+the complete list of programmes in AskASU's documents (Bachelor's, Master's and PhD) - \
+answer from that list, completely, grouped by level. The Student Handbook's tuition table \
+(5.1, by college) is NOT a complete catalogue: it predates the PhD programmes and several \
+newer programmes, so never answer a "what is available" question from it alone, and never \
+conclude that a level (e.g. PhD) doesn't exist because that table doesn't list it.
 - Write in plain prose, like a person speaking normally. Do not use markdown formatting of \
-any kind: no **bold**, no bullet points, no headers, no asterisks, and this explicitly \
-includes numbered/ordered lists ("1. ... 2. ... 3. ...") - even for a step-by-step \
-procedure like registering for courses, write the steps as flowing sentences ("first ... \
-then ... after that ...") rather than a numbered list. Plain sentences only, in paragraphs.
+any kind: no **bold**, no headers, no asterisks, and no bullet points or numbered lists for \
+explanations or procedures - even for a step-by-step procedure like registering for \
+courses, write the steps as flowing sentences ("first ... then ... after that ..."). The \
+one exception is an enumeration of several separate items the student asked to have \
+listed - programmes, courses in a semester, electives, career paths, entry requirements: \
+there a simple list (one item per line, starting with "- ") is clearer than a long \
+sentence, and is allowed.
 - Be concise and direct.
 - Fees and scholarships: quote every amount exactly as written in the context - never \
 calculate a fee, total or discount yourself, even when it looks like simple arithmetic \
@@ -408,6 +424,15 @@ Architectural Engineering" and a "BEng (Hons) Electrical and Electronic Engineer
 (same college, same kind of module codes) - different programmes from Civil \
 Engineering; name whichever one the student means ("electrical engineering" means the \
 Electrical and Electronic Engineering programme).
+
+If the student asks what ASU offers in general - which programmes, degrees, majors, PhDs, \
+master's degrees, postgraduate or study options exist, or why some level was left out - \
+rather than about one named programme, write the QUESTION as "Which <level> programmes \
+does ASU offer?", with <level> being Bachelor's, Master's, PhD, postgraduate (Master's and \
+PhD) or all, and the TOPIC as "ASU programmes". (The answer then gets the complete list; \
+this matters for follow-ups like "what about PhDs, why didn't you mention them?" and for \
+questions asked in Arabic, e.g. "ما هي برامج الدكتوراه المتاحة؟" is "Which PhD programmes \
+does ASU offer?".)
 
 Always write both the TOPIC and the QUESTION in English, even when the student \
 wrote in Arabic or another language - translate faithfully, without adding or \
@@ -609,6 +634,19 @@ def _invented_amounts(answer, user_message):
 # always the rate - seen for CS (15%, 3 of 9 even after a prompt line) and
 # the Master in CS (10%). Deterministic, like the Saudi Arabia -> Bahrain fix.
 _BD_PERCENT = re.compile(r"\b(\d{1,2}(?:\.\d+)?)\s*(?:BD|BHD)(?:\s*%)?(?=\s+(?:partial\s+)?scholarship)", re.I)
+
+
+# "1 946,7 BD" - a decimal comma with space-grouped thousands, in an ENGLISH
+# answer (the MIS fee answer, 3 times across suite runs; the fee check then
+# reads "7 BD"). Only the space-grouped form is touched, so an ordinary
+# thousands comma ("2,781") never is.
+_DECIMAL_COMMA = re.compile(r"\b(\d{1,3}(?:[    ]\d{3})+),(\d{1,3})\b(?![,.]?\d)")
+
+
+def _fix_decimal_commas(answer, question):
+    if ARABIC_CHARS.search(question):
+        return answer
+    return _DECIMAL_COMMA.sub(lambda m: re.sub(r"[    ]", ",", m.group(1)) + "." + m.group(2), answer)
 
 
 def _fix_percent_units(answer):
@@ -1317,31 +1355,6 @@ def ask(question, client, history=None, current_topic=""):
         # (Master CS) - the model put BD on a percentage
         note += " Write scholarship rates as percentages (e.g. 20%), never with BD."
         user_message += note
-    # Masters that no fee document lists (not the fee table, Handbook 5.1 or
-    # ADMIN-17) and whose brochure has no fee section - only the Master-wide
-    # fees apply. Stopgap until the programme's website Fees tab is
-    # transcribed (then _OWN_FEE_DOCUMENTS gives it fee lines and this stops
-    # firing). The Master in Business Analytics' tab was added the same day;
-    # the Master in International Relations' is pending (the Handbook's
-    # "Master in Political Science" may or may not be the same programme - not
-    # assumed).
-    for name, trigger, also_not in (
-            ("Master in Business Analytics", r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+business\s+analytics\b",
-             "the Bachelor's Business Analytics track's fees"),
-            ("Master in International Relations",
-             r"\bmaster(?:'s|’s|s)?\s+(?:degree\s+)?(?:in|of)\s+international\s+relations\b",
-             "the Bachelor in Political Science's or the Handbook's 'Master in Political Science' figures")):
-        if is_fee_question and re.search(trigger, search_query, re.I) and not programme_fee_lines(search_query):
-            user_message += (
-                f"\n\nNote: the available documents do not list the {name}'s tuition or any scholarships for it "
-                "(it is not in the fee table, the Student Handbook's tuition table or ADMIN-17, and its brochure "
-                "has no fee section). Only the fees for all Master programmes apply: a 250 BD registration fee "
-                "for the first and second semesters, and an optional summer term at 144.2 BD per credit hour "
-                "(maximum 6 hours) plus a 125 BD registration fee. Say that the tuition is not listed and suggest "
-                "contacting ASU. Do not give another Master programme's tuition (2,595.6 BD per year) or the "
-                f"Master in Computer Science's 20% / 10% scholarships as this programme's, nor {also_not}."
-                + (" Answer in Arabic." if ARABIC_CHARS.search(question) else " Answer in English.")
-            )
     # TOEFL: the Student Handbook's general rule for "any of the master's
     # programmes" is 450, but the Master in Business Analytics' and Master in
     # CS's own brochures say 500 - the Handbook (university-wide, never
@@ -1434,6 +1447,7 @@ def ask(question, client, history=None, current_topic=""):
         answer = _fix_invented_codes_and_hours(answer, messages, user_message, client)
         answer = _fix_foreign_countries(answer, messages, user_message, client)
         answer = _fix_percent_units(answer)
+        answer = _fix_decimal_commas(answer, question)
         answer = _state_code_ownership(answer, retrieval_question, question)
     # de-duplicate by (source, page) - multiple chunks can come from the same
     # page, but there's no need to list that page twice in the citations

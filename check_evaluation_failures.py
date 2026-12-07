@@ -127,6 +127,10 @@ def deterministic():
           == (["CSC 999"], ["77"]), "invented course code / credit hours are detected")
     check(chat._invented_codes_and_hours("Year 2025: CSC 426 needs 90 credit hours.", "CSC426 ... 90 Credit Hours")
           == ([], []), "... but not codes / figures that are in the context (or non-course words like YEAR)")
+    check(chat._fix_decimal_commas("costs 1 946,7 BD", "How much?") == "costs 1,946.7 BD"
+          and chat._fix_decimal_commas("costs 1 946,7 BD", "How much?") == "costs 1,946.7 BD"
+          and chat._fix_decimal_commas("2,781 BD and 2,363.85 BD", "How much?") == "2,781 BD and 2,363.85 BD",
+          "decimal comma with space-grouped thousands fixed in English answers; normal commas untouched")
     check(chat._arabic_share("متطلبات القبول هي") > 0.9 and chat._arabic_share("The requirements are") == 0,
           "answer-language detection")
     check(bool(chat._REQUIREMENT_QUESTION.search(Q1)) and not r.named_programmes_in(Q1),
@@ -159,7 +163,9 @@ def live(runs=3):
         "Q1: internship 90 CH; graduation project programme-specific; no Master's thesis")
     # Q22 of the evaluation (re-run regression): ASU_6_IGP is BEng Mechanical's, not BA (Hons) BM's
     ask(Q22, lambda a: re.search(r"Mechanical", a) and re.search(r"\bnot\b[^.]{0,60}Business Management", a)
-        and not re.search(r"(?:Year 4|Semester)[^.]{0,80}(?:of|in) the BA \(Hons\) Business Management", a),
+        # a BM placement for ASU_6_IGP itself (not the answer's list of BM's OWN Year 4 modules)
+        and not re.search(r"ASU_6_IGP[^.]{0,100}(?:appears|is|sits|scheduled|placed)[^.]{0,30}(?:Year 4|Semester)"
+                          r"[^.]{0,60}(?:of|in) the BA \(Hons\) Business Management", a),
         "Q22: ASU_6_IGP is not a Business Management module (it is Mechanical's)")
     # Q49 of the evaluation: 4.4.4 - Bachelor 92%, Master 94%; not the Dual Award "First class 70%"
     ask(Q49, lambda a: re.search(r"\b92\s?%", a) and re.search(r"\b94\s?%", a)

@@ -1051,6 +1051,11 @@ _KEYWORD_GUARANTEED_PHRASES = [
     # doesn't associate with the question. Matched on "Bachelor's/Master's
     # Degree in" (curly or straight apostrophe - the PDF uses the curly one),
     # which only appears in that fee table across the whole corpus.
+    # NOTE (2026-12-07): that table is NO LONGER a complete catalogue - it
+    # predates the PhDs and several newer programmes. It is still useful
+    # context (it gives each programme's college and fee), but the complete
+    # list now comes from programme_catalogue() via chat.ask()'s note, and the
+    # system prompt no longer calls this table "the complete catalog".
     (
         re.compile(
             r"\bmajors?\b"
@@ -2887,7 +2892,18 @@ ENUMERATION_QUESTION = re.compile(
     r"masters|master['’]?s\s+(?:programs|programmes|degrees)|bachelors|bachelor['’]?s\s+(?:programs|programmes|degrees)|"
     r"specializations|specialisations)\b"
     r"|\b(?:programs?|programmes?|degrees?|phds?|ph\.?d\.?s|doctorates?|masters|bachelors)\b[^.?!]{0,25}"
-    r"\b(?:available|offered|offer|exist|are\s+there)\b", re.I)
+    r"\b(?:available|offered|offer|exist|are\s+there)\b"
+    # overview phrasings the first version missed (structural review, 2026-12-07): "Tell me about
+    # postgraduate study options at ASU" got "...offered through a Master's degree in Computer Science"
+    # (the GP2-era scope), "Show me everything ASU offers" got one Bridging programme
+    r"|\bpostgraduate\b[^.?!]{0,40}\b(?:options?|stud(?:y|ies)|programs?|programmes?|degrees?)\b"
+    r"|\b(?:study|studies|degree|programme|program)\s+options\b"
+    r"|\boptions\b[^.?!]{0,40}\b(?:after|continue|further|next)\b|\b(?:after|continue|further)\b[^.?!]{0,60}\boptions\b"
+    r"|\b(?:everything|all)\b[^.?!]{0,25}\b(?:asu|the\s+university)\b[^.?!]{0,15}\boffers?\b"
+    r"|\b(?:asu|the\s+university|you)\s+offers?\b[^.?!]{0,30}\b(?:degrees|programs|programmes|phds|doctoral|"
+    r"doctorates?|master['’]?s\s+(?:degrees|programs|programmes))\b"
+    r"|\b(?:can|could)\s+i\s+(?:do|study|take|pursue|get|enrol\w*\s+(?:in|on))\s+an?\s+(?:phd|ph\.?\s?d|doctorate|"
+    r"master['’]?s?)\b(?!\s+(?:in|of)\b)", re.I)
 
 
 def _catalogue_level(label):
@@ -2910,6 +2926,11 @@ def programme_catalogue():
 
 def levels_asked(question):
     """The degree levels an enumeration question asks about (all three if none)."""
+    # "...continue my studies after my master's" - the next level up
+    if re.search(r"\bafter\s+(?:my|a|the)\s+master", question, re.I):
+        return ["PhD"]
+    if re.search(r"\bafter\s+(?:my|a|the)\s+(?:bachelor|undergraduate|degree)", question, re.I):
+        return ["Master", "PhD"]
     levels = []
     if re.search(r"\bbachelor|\bundergraduate|\bLLB\b|\bBEng\b", question, re.I):
         levels.append("Bachelor")
